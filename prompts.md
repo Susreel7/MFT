@@ -18,9 +18,12 @@
 | Market Data Gateway | 8001 | mft:ticks, mft:depth | ✅ Done |
 | Order Book Service | 8002 | Consumes mft:ticks | ✅ Done |
 | Feature Engine | 8003 | mft:features | ✅ Done |
-| Prediction Engine | 8004 | mft:predictions | Phase 5 |
-| Strategy Engine | 8005 | mft:signals | Phase 6 |
+| Prediction Engine | 8004 | mft:predictions | ✅ Done |
+| Strategy Engine | 8010 | mft:signals | ✅ Done (13 strategies) |
+| Simulator Engine | 8006 | N/A | ✅ Done |
+| ML Engine | 8007 | N/A | ✅ Done |
 | Risk Engine | 8007 | mft:risk | Phase 7 |
+| **Dashboard UI** | 3000 | WebSocket | Phase 15 |
 
 ### Databases
 | Database | Port | Purpose |
@@ -2522,6 +2525,1460 @@ Create go-live preparation:
 
 ---
 
+## PHASE 15: UI/UX DASHBOARD (Professional Trading Interface)
+
+> **ARCHITECTURE:** React 18 + TypeScript + TailwindCSS + Shadcn/UI
+> **REAL-TIME:** WebSocket connections to all services
+> **CHARTS:** Lightweight Charts (TradingView) + Recharts
+> **STATE:** Zustand for global state + React Query for API caching
+
+### Prompt 15.1: UI Project Setup & Architecture
+```
+Create the MFT Trading Dashboard frontend application:
+
+1. Create ui/ directory with Next.js 14 (App Router):
+   npx create-next-app@latest ui --typescript --tailwind --eslint --app --src-dir
+
+2. Install core dependencies:
+   cd ui && npm install:
+   - @tanstack/react-query (API state management)
+   - zustand (global state)
+   - lightweight-charts (TradingView charts)
+   - recharts (metrics visualization)
+   - lucide-react (icons)
+   - date-fns (date handling)
+   - socket.io-client (WebSocket)
+   - axios (HTTP client)
+   - @radix-ui/react-* (UI primitives)
+   - class-variance-authority (styling)
+   - tailwind-merge (utility)
+
+3. Create ui/src/lib/api-client.ts:
+   
+   const API_ENDPOINTS = {
+     GATEWAY: 'http://localhost:8001',
+     ORDERBOOK: 'http://localhost:8002', 
+     FEATURES: 'http://localhost:8003',
+     PREDICTION: 'http://localhost:8004',
+     STRATEGY: 'http://localhost:8010',
+     SIMULATOR: 'http://localhost:8006',
+     ML_ENGINE: 'http://localhost:8007',
+     RISK: 'http://localhost:8007',
+   };
+   
+   export class MFTApiClient {
+     // Gateway APIs
+     async getGatewayHealth() { return fetch(`${API_ENDPOINTS.GATEWAY}/health`) }
+     async getSubscriptions() { return fetch(`${API_ENDPOINTS.GATEWAY}/subscriptions`) }
+     async subscribe(instruments: string[]) { ... }
+     
+     // Feature Engine APIs
+     async getCurrentFeatures() { return fetch(`${API_ENDPOINTS.FEATURES}/features/current`) }
+     async getFeatureHistory(start: string, end: string) { ... }
+     async getIV(instrument: string) { ... }
+     async getGreeks(instrument: string) { ... }
+     
+     // Strategy Engine APIs
+     async getStrategies() { return fetch(`${API_ENDPOINTS.STRATEGY}/strategies`) }
+     async enableStrategy(id: string) { ... }
+     async disableStrategy(id: string) { ... }
+     async getPosition() { ... }
+     async getSignalHistory() { ... }
+     async getDailyStats() { ... }
+     
+     // Simulator APIs
+     async runSimulation(config: SimulationConfig) { ... }
+     async getSimulationStatus(runId: string) { ... }
+     async getSimulationResults(runId: string) { ... }
+     async getReports() { ... }
+     
+     // ML Engine APIs
+     async trainRegimeModel(symbol: string) { ... }
+     async trainDirectionModel(symbol: string) { ... }
+     async predict(features: object) { ... }
+     async getModels() { ... }
+   }
+
+4. Create ui/src/lib/websocket.ts:
+   
+   export class MFTWebSocket {
+     private sockets: Map<string, WebSocket> = new Map();
+     
+     connect(service: string, onMessage: (data: any) => void) {
+       const ws = new WebSocket(`ws://localhost:${PORT}/ws`);
+       ws.onmessage = (event) => onMessage(JSON.parse(event.data));
+       this.sockets.set(service, ws);
+     }
+     
+     subscribeToTicks(callback: (tick: Tick) => void) { ... }
+     subscribeToFeatures(callback: (features: Features) => void) { ... }
+     subscribeToSignals(callback: (signal: Signal) => void) { ... }
+   }
+
+5. Create ui/src/store/trading-store.ts (Zustand):
+   
+   interface TradingState {
+     // Market Data
+     currentTick: Tick | null;
+     tickHistory: Tick[];
+     
+     // Features
+     currentFeatures: Features | null;
+     featureHistory: Features[];
+     
+     // Predictions
+     currentRegime: string;
+     currentDirection: string;
+     confidence: number;
+     
+     // Position
+     currentPosition: Position | null;
+     dailyStats: DailyStats;
+     
+     // Strategies
+     strategies: Strategy[];
+     enabledStrategies: Set<string>;
+     
+     // Actions
+     updateTick: (tick: Tick) => void;
+     updateFeatures: (features: Features) => void;
+     setStrategies: (strategies: Strategy[]) => void;
+     toggleStrategy: (id: string) => void;
+   }
+
+6. Create directory structure:
+   ui/src/
+   ├── app/
+   │   ├── layout.tsx           # Root layout with providers
+   │   ├── page.tsx             # Dashboard home
+   │   ├── trading/page.tsx     # Live trading view
+   │   ├── strategies/page.tsx  # Strategy management
+   │   ├── backtest/page.tsx    # Backtesting interface
+   │   ├── ml/page.tsx          # ML model management
+   │   ├── risk/page.tsx        # Risk dashboard
+   │   ├── orders/page.tsx      # Order management
+   │   ├── config/page.tsx      # Configuration
+   │   └── system/page.tsx      # System health
+   ├── components/
+   │   ├── ui/                  # Shadcn components
+   │   ├── charts/              # Chart components
+   │   ├── dashboard/           # Dashboard widgets
+   │   ├── trading/             # Trading components
+   │   └── layout/              # Layout components
+   ├── lib/
+   │   ├── api-client.ts
+   │   ├── websocket.ts
+   │   └── utils.ts
+   ├── store/
+   │   └── trading-store.ts
+   └── types/
+       └── index.ts
+
+7. Create Dockerfile for UI:
+   FROM node:20-alpine
+   WORKDIR /app
+   COPY package*.json ./
+   RUN npm ci
+   COPY . .
+   RUN npm run build
+   EXPOSE 3000
+   CMD ["npm", "start"]
+
+8. Add to docker-compose.yml:
+   mft-dashboard:
+     build: ./ui
+     ports:
+       - "3000:3000"
+     depends_on:
+       - strategy-engine
+       - feature-engine
+     environment:
+       - NEXT_PUBLIC_API_BASE_URL=http://localhost
+```
+
+**Status:** ⬜ Not Started
+
+---
+
+### Prompt 15.2: Main Dashboard & Navigation
+```
+Create the main dashboard layout and navigation:
+
+1. Create ui/src/components/layout/Sidebar.tsx:
+   
+   const navigation = [
+     { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+     { name: 'Live Trading', href: '/trading', icon: TrendingUp },
+     { name: 'Strategies', href: '/strategies', icon: Zap },
+     { name: 'Backtesting', href: '/backtest', icon: FlaskConical },
+     { name: 'ML Models', href: '/ml', icon: Brain },
+     { name: 'Risk Monitor', href: '/risk', icon: Shield },
+     { name: 'Orders', href: '/orders', icon: FileText },
+     { name: 'Configuration', href: '/config', icon: Settings },
+     { name: 'System Health', href: '/system', icon: Activity },
+   ];
+   
+   - Collapsible sidebar with icons
+   - Active state indication
+   - Dark/light theme toggle
+   - System status indicator (green/yellow/red)
+
+2. Create ui/src/components/layout/Header.tsx:
+   
+   - Current time (IST) with live update
+   - Market status badge (PRE-OPEN, OPEN, CLOSED)
+   - Connection status indicators for all services
+   - Quick P&L display (Today: ₹X,XXX)
+   - Kill switch button (emergency stop)
+   - Notification bell with dropdown
+
+3. Create ui/src/app/page.tsx (Main Dashboard):
+   
+   Dashboard Grid Layout:
+   ┌─────────────────────────────────────────────────────────────┐
+   │  HEADER: Time | Market Status | P&L | Kill Switch | Alerts  │
+   ├─────────────┬─────────────┬─────────────┬───────────────────┤
+   │  TODAY'S    │  CURRENT    │  MARKET     │  ACTIVE           │
+   │  P&L CARD   │  POSITION   │  REGIME     │  STRATEGIES       │
+   │  ₹XX,XXX    │  (if any)   │  TRENDING   │  3/5 enabled      │
+   ├─────────────┴─────────────┴─────────────┴───────────────────┤
+   │                    PRICE CHART (TradingView)                 │
+   │              NIFTY 5-min with signals overlay                │
+   ├─────────────────────────────────────────────────────────────┤
+   │  FEATURES         │  PREDICTIONS      │  RECENT SIGNALS     │
+   │  VIX: 14.5        │  Regime: RANGE    │  12:45 BUY Signal   │
+   │  ATR: 125         │  Direction: UP    │  11:30 EXIT Target  │
+   │  IV Rank: 35%     │  Confidence: 72%  │  10:15 BUY Signal   │
+   └─────────────────────────────────────────────────────────────┘
+
+4. Create ui/src/components/dashboard/PnLCard.tsx:
+   
+   - Today's realized P&L (large number)
+   - Unrealized P&L (if position open)
+   - Win/Loss count
+   - Trend indicator (up/down arrow)
+   - Comparison with previous day
+
+5. Create ui/src/components/dashboard/PositionCard.tsx:
+   
+   - Show current position details
+   - Strategy name
+   - Entry price, current price, P&L
+   - Time in trade
+   - Exit button (manual override)
+
+6. Create ui/src/components/dashboard/RegimeCard.tsx:
+   
+   - Current regime with color coding:
+     - TRENDING_UP: Green
+     - TRENDING_DOWN: Red
+     - RANGE_BOUND: Yellow
+     - VOLATILE_CHOPPY: Orange
+   - Confidence percentage
+   - Time in current regime
+
+7. Create ui/src/components/dashboard/StrategySummary.tsx:
+   
+   - List of strategies with enable/disable toggle
+   - Status indicator (active/waiting/disabled)
+   - Today's performance per strategy
+```
+
+**Status:** ⬜ Not Started
+
+---
+
+### Prompt 15.3: Live Trading View
+```
+Create comprehensive live trading interface:
+
+1. Create ui/src/app/trading/page.tsx:
+   
+   Layout:
+   ┌─────────────────────────────────────────────────────────────┐
+   │  INSTRUMENT SELECTOR: NIFTY ▼ | BANKNIFTY | Custom          │
+   ├─────────────────────────────────────────────────────────────┤
+   │                                                             │
+   │              MAIN PRICE CHART (TradingView)                 │
+   │         - Candlestick chart with volume                     │
+   │         - Entry/exit markers                                │
+   │         - Support/resistance lines                          │
+   │         - VWAP overlay                                      │
+   │                                                             │
+   ├───────────────────────┬─────────────────────────────────────┤
+   │   OPTION CHAIN        │   GREEKS DASHBOARD                  │
+   │   Strike | CE | PE    │   Delta: +15.5  Gamma: +2.3         │
+   │   25800  |150 |145    │   Theta: -125   Vega: +45           │
+   │   25850  |125 |170    │   Net Premium: ₹15,500              │
+   │   25900  |100 |195    │                                     │
+   ├───────────────────────┼─────────────────────────────────────┤
+   │   ORDER BOOK          │   TRADE PANEL                       │
+   │   Bid    | Ask        │   [BUY CALL] [BUY PUT]              │
+   │   25,155 | 25,156     │   [SELL CALL] [SELL PUT]            │
+   │   Spread: 1.0         │   Strike: [____] Qty: [___]         │
+   │   Imbalance: +0.15    │   [PLACE ORDER]                     │
+   └───────────────────────┴─────────────────────────────────────┘
+
+2. Create ui/src/components/trading/PriceChart.tsx:
+   
+   import { createChart } from 'lightweight-charts';
+   
+   Features:
+   - Real-time candlestick updates via WebSocket
+   - Multiple timeframes (1m, 5m, 15m, 1h)
+   - Volume bars
+   - Trade markers (entry/exit points)
+   - Drawing tools (trendlines, horizontal lines)
+   - Indicators overlay (VWAP, ATR bands)
+   - Signal annotations
+
+3. Create ui/src/components/trading/OptionChain.tsx:
+   
+   - Live option chain grid
+   - Color coding for ITM/OTM
+   - IV display per strike
+   - OI and volume columns
+   - Change highlighting (green/red flash)
+   - Click to select for trading
+   - ATM strike highlighted
+
+4. Create ui/src/components/trading/GreeksDashboard.tsx:
+   
+   - Portfolio Greeks display
+   - Visual gauge for each Greek
+   - Delta exposure chart
+   - Theta decay projection
+   - Greeks limit warnings
+   - P&L vs spot price curve
+
+5. Create ui/src/components/trading/OrderBook.tsx:
+   
+   - L2 depth visualization
+   - Bid/ask ladder
+   - Spread display
+   - Order flow imbalance indicator
+   - Recent trades ticker
+
+6. Create ui/src/components/trading/QuickTradePanel.tsx:
+   
+   - One-click trading buttons
+   - Pre-configured spreads:
+     - Bull Call Spread
+     - Bear Put Spread
+     - Iron Condor
+     - Straddle
+   - Custom leg builder
+   - Position size calculator
+   - Margin requirement preview
+```
+
+**Status:** ⬜ Not Started
+
+---
+
+### Prompt 15.4: Strategy Management Interface
+```
+Create comprehensive strategy management UI:
+
+1. Create ui/src/app/strategies/page.tsx:
+   
+   Layout:
+   ┌─────────────────────────────────────────────────────────────┐
+   │  STRATEGY OVERVIEW                                          │
+   │  Total: 13 | Enabled: 5 | Active Signals: 2                 │
+   ├─────────────────────────────────────────────────────────────┤
+   │                                                             │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │ MOMENTUM BREAKOUT                              [ON] │   │
+   │  │ Type: Debit Spread | Win Rate: 45% | Sharpe: 1.2   │   │
+   │  │ Today: 2 trades | P&L: +₹1,250                     │   │
+   │  │ [Configure] [Backtest] [View Signals]              │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   │                                                             │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │ RANGE TRADING                                  [ON] │   │
+   │  │ Type: Credit Spread | Win Rate: 65% | Sharpe: 0.9  │   │
+   │  │ Today: 1 trades | P&L: +₹800                       │   │
+   │  │ [Configure] [Backtest] [View Signals]              │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   │  ... more strategies ...                                    │
+   └─────────────────────────────────────────────────────────────┘
+
+2. Create ui/src/components/strategies/StrategyCard.tsx:
+   
+   - Strategy name and type badge
+   - Enable/disable toggle with confirmation
+   - Key metrics display
+   - Quick stats (today, this week, all-time)
+   - Action buttons (Configure, Backtest, History)
+   - Status indicator (waiting/in-trade/disabled)
+
+3. Create ui/src/components/strategies/StrategyConfig.tsx (Modal/Drawer):
+   
+   Strategy Configuration Panel:
+   ┌─────────────────────────────────────────────────────────────┐
+   │  Configure: Momentum Breakout Strategy                  [X] │
+   ├─────────────────────────────────────────────────────────────┤
+   │  ENTRY CONDITIONS                                           │
+   │  ├─ ATR Compression Threshold: [0.7____] (0.5 - 1.0)       │
+   │  ├─ Min Confidence: [0.65___] (0.5 - 0.9)                  │
+   │  ├─ VIX Range: Min [11__] Max [20__]                       │
+   │  ├─ Momentum Threshold: [0.1___] %                         │
+   │  └─ Order Flow Confirmation: [✓] Required                  │
+   │                                                             │
+   │  EXIT CONDITIONS                                            │
+   │  ├─ Target: [50___] % of max profit                        │
+   │  ├─ Stop Loss: [50___] % of entry                          │
+   │  ├─ Time Stop: [15___] minutes                             │
+   │  └─ Momentum Reversal Exit: [✓] Enabled                    │
+   │                                                             │
+   │  POSITION SIZING                                            │
+   │  ├─ Max Risk Per Trade: [0.3__] % of capital               │
+   │  ├─ Max Lots: [2____]                                      │
+   │  └─ Max Daily Trades: [3____]                              │
+   │                                                             │
+   │  TRADING HOURS                                              │
+   │  ├─ Start After: [09:25] (minutes after open)              │
+   │  └─ Stop Before: [14:45] (minutes before close)            │
+   │                                                             │
+   │  [Reset to Default]           [Save Configuration]          │
+   └─────────────────────────────────────────────────────────────┘
+
+4. Create ui/src/components/strategies/SignalHistory.tsx:
+   
+   - Table of all signals generated
+   - Filters: strategy, date range, result
+   - Columns: Time, Strategy, Direction, Entry, Exit, P&L, Reason
+   - Export to CSV
+   - Click to view trade details
+
+5. Create ui/src/components/strategies/StrategyComparison.tsx:
+   
+   - Side-by-side strategy comparison
+   - Performance metrics chart
+   - Correlation analysis
+   - Drawdown comparison
+   - Win rate over time
+
+6. Create ui/src/app/strategies/[id]/page.tsx (Strategy Detail):
+   
+   - Full strategy configuration
+   - Historical performance chart
+   - Trade log for this strategy
+   - Parameter optimization results
+   - A/B test results
+```
+
+**Status:** ⬜ Not Started
+
+---
+
+### Prompt 15.5: Backtesting Interface
+```
+Create comprehensive backtesting UI:
+
+1. Create ui/src/app/backtest/page.tsx:
+   
+   Layout:
+   ┌─────────────────────────────────────────────────────────────┐
+   │  BACKTESTING ENGINE                                         │
+   ├─────────────────────────────────────────────────────────────┤
+   │  NEW BACKTEST                              RECENT RUNS      │
+   │  ┌───────────────────────────┐            ┌───────────────┐ │
+   │  │ Strategy: [Dropdown ▼]   │            │ Run #1 ✓      │ │
+   │  │ - All Strategies         │            │ 98% WR +75K   │ │
+   │  │ - Momentum Breakout      │            ├───────────────┤ │
+   │  │ - Range Trading          │            │ Run #2 ✓      │ │
+   │  │ - Iron Condor            │            │ 62% WR +12K   │ │
+   │  │                          │            ├───────────────┤ │
+   │  │ Date Range:              │            │ Run #3 ✗      │ │
+   │  │ [2025-07-01] to          │            │ 35% WR -25K   │ │
+   │  │ [2026-01-14]             │            └───────────────┘ │
+   │  │                          │                              │
+   │  │ Initial Capital:         │                              │
+   │  │ [₹ 200,000________]      │                              │
+   │  │                          │                              │
+   │  │ Options:                 │                              │
+   │  │ [✓] Include slippage     │                              │
+   │  │ [✓] Include costs        │                              │
+   │  │ [ ] Real-time simulation │                              │
+   │  │                          │                              │
+   │  │ [RUN BACKTEST]           │                              │
+   │  └───────────────────────────┘                              │
+   └─────────────────────────────────────────────────────────────┘
+
+2. Create ui/src/components/backtest/BacktestForm.tsx:
+   
+   - Strategy multi-select
+   - Date range picker with presets (1M, 3M, 6M, 1Y, YTD)
+   - Capital input
+   - Slippage/cost toggles
+   - Advanced options (expandable)
+   - Run button with loading state
+   - Progress indicator during run
+
+3. Create ui/src/components/backtest/BacktestResults.tsx:
+   
+   Results Dashboard:
+   ┌─────────────────────────────────────────────────────────────┐
+   │  BACKTEST RESULTS: Run #20260114_181502                     │
+   ├────────────┬────────────┬────────────┬─────────────────────┤
+   │ Total P&L  │ Win Rate   │ Sharpe     │ Max Drawdown        │
+   │ +₹75,090   │ 98.0%      │ 2.45       │ -3.2%               │
+   │ +37.55%    │ 48W / 1L   │            │ ₹6,400              │
+   ├────────────┴────────────┴────────────┴─────────────────────┤
+   │                    EQUITY CURVE                             │
+   │     ₹275K ─────────────────────────────────●               │
+   │           │                         ●●●●●●                  │
+   │     ₹250K │                  ●●●●●●                         │
+   │           │           ●●●●●●                                │
+   │     ₹200K ●●●●●●●●●●●                                       │
+   │           Jul    Aug    Sep    Oct    Nov    Dec    Jan     │
+   ├─────────────────────────────────────────────────────────────┤
+   │  STRATEGY BREAKDOWN                                         │
+   │  ┌─────────────────┬────────┬────────┬───────────────────┐ │
+   │  │ Strategy        │ Trades │ Win %  │ P&L              │ │
+   │  ├─────────────────┼────────┼────────┼───────────────────┤ │
+   │  │ Long Straddle   │ 48     │ 98%    │ +₹73,953         │ │
+   │  │ Iron Condor     │ 1      │ 100%   │ +₹1,136          │ │
+   │  └─────────────────┴────────┴────────┴───────────────────┘ │
+   ├─────────────────────────────────────────────────────────────┤
+   │  [Download Report]  [Export Trades]  [Run Again]            │
+   └─────────────────────────────────────────────────────────────┘
+
+4. Create ui/src/components/backtest/EquityCurve.tsx:
+   
+   - Interactive line chart
+   - Hover for daily details
+   - Drawdown overlay option
+   - Benchmark comparison (buy & hold)
+   - Trade markers on chart
+
+5. Create ui/src/components/backtest/TradeLog.tsx:
+   
+   - Sortable, filterable table
+   - Columns: #, Date, Strategy, Direction, Entry, Exit, P&L, Hold Time
+   - Color coding for profit/loss
+   - Expand for trade details (legs, costs)
+   - Pagination
+
+6. Create ui/src/components/backtest/MonthlyReturns.tsx:
+   
+   - Heatmap of monthly returns
+   - Color scale (red = loss, green = profit)
+   - Year-over-year comparison
+   - Click month for detailed breakdown
+
+7. Create ui/src/components/backtest/MetricsPanel.tsx:
+   
+   Full metrics display:
+   - Return Metrics: Total Return, CAGR, Monthly Avg
+   - Risk Metrics: Max DD, Sharpe, Sortino, Calmar
+   - Trade Metrics: Win Rate, Profit Factor, Avg Win/Loss
+   - Holding Metrics: Avg Hold Time, Max Consecutive Wins/Losses
+
+8. Create ui/src/components/backtest/ReportViewer.tsx:
+   
+   - Embedded HTML report viewer
+   - Full-screen mode
+   - Print/Download options
+   - Share link generation
+```
+
+**Status:** ⬜ Not Started
+
+---
+
+### Prompt 15.6: ML Model Management Interface
+```
+Create ML model management dashboard:
+
+1. Create ui/src/app/ml/page.tsx:
+   
+   Layout:
+   ┌─────────────────────────────────────────────────────────────┐
+   │  ML MODEL MANAGEMENT                                        │
+   ├─────────────────────────────────────────────────────────────┤
+   │  AVAILABLE MODELS                                           │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │ 🧠 Regime Classifier                           [v1] │   │
+   │  │ Status: LOADED ● | Accuracy: 67.2%                  │   │
+   │  │ Last trained: 2026-01-10 | Samples: 15,432          │   │
+   │  │ [Retrain] [Performance] [Export] [Delete]           │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   │                                                             │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │ 📈 Direction Model                             [v1] │   │
+   │  │ Status: LOADED ● | Accuracy: 58.4%                  │   │
+   │  │ Last trained: 2026-01-10 | Samples: 12,156          │   │
+   │  │ [Retrain] [Performance] [Export] [Delete]           │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   │                                                             │
+   │  TRAINING                                                   │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │ Train New Model                                     │   │
+   │  │ Type: [Regime Classifier ▼]                         │   │
+   │  │ Symbol: [NIFTY ▼]                                   │   │
+   │  │ Date Range: [6 months ▼]                            │   │
+   │  │ [START TRAINING]                                    │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   └─────────────────────────────────────────────────────────────┘
+
+2. Create ui/src/components/ml/ModelCard.tsx:
+   
+   - Model name and version
+   - Status badge (loaded/unloaded/training)
+   - Key metrics (accuracy, F1, etc.)
+   - Training date and samples
+   - Action buttons
+
+3. Create ui/src/components/ml/TrainingPanel.tsx:
+   
+   Training Configuration:
+   - Model type selector
+   - Symbol selection
+   - Training date range
+   - Hyperparameters (advanced, expandable):
+     - n_estimators
+     - max_depth
+     - learning_rate
+     - class_weights
+   - Validation split
+   - Walk-forward folds
+   - Start training button
+   - Progress bar during training
+
+4. Create ui/src/components/ml/ModelPerformance.tsx (Modal):
+   
+   - Confusion matrix visualization
+   - ROC curve
+   - Feature importance chart
+   - Classification report table
+   - Walk-forward validation results
+   - Backtest results with this model
+   - Regime distribution chart
+
+5. Create ui/src/components/ml/LivePrediction.tsx:
+   
+   - Current prediction display
+   - Regime pie chart
+   - Direction confidence bar
+   - Feature contribution (SHAP-like)
+   - Historical prediction accuracy
+   - Prediction latency
+
+6. Create ui/src/components/ml/FeatureImportance.tsx:
+   
+   - Bar chart of top 20 features
+   - Color coding by category
+   - Click to see feature details
+   - Compare across models
+
+7. Create ui/src/components/ml/TrainingHistory.tsx:
+   
+   - List of all training runs
+   - Metrics comparison
+   - Model version management
+   - Rollback capability
+```
+
+**Status:** ⬜ Not Started
+
+---
+
+### Prompt 15.7: Risk Management Dashboard
+```
+Create comprehensive risk management interface:
+
+1. Create ui/src/app/risk/page.tsx:
+   
+   Layout:
+   ┌─────────────────────────────────────────────────────────────┐
+   │  ⚠️ RISK DASHBOARD                     [KILL SWITCH 🔴]    │
+   ├─────────────────────────────────────────────────────────────┤
+   │  DAILY LIMITS                                               │
+   │  ┌──────────────┬──────────────┬──────────────────────────┐ │
+   │  │ Daily P&L    │ Trade Count  │ Margin Used              │ │
+   │  │ -₹1,200      │ 2/3          │ ₹45,000/₹80,000          │ │
+   │  │ ████████░░░░ │ ██████░░░░░░ │ ████████░░░░░░           │ │
+   │  │ Limit: -3K   │ Limit: 3     │ Limit: 40%               │ │
+   │  └──────────────┴──────────────┴──────────────────────────┘ │
+   │                                                             │
+   │  PORTFOLIO GREEKS                                           │
+   │  ┌──────────────┬──────────────┬──────────────┬──────────┐ │
+   │  │ Net Delta    │ Net Gamma    │ Net Theta    │ Net Vega │ │
+   │  │ +25.5        │ +2.3         │ -125         │ +45      │ │
+   │  │ Limit: ±50   │ Limit: ±10   │              │ Limit:100│ │
+   │  └──────────────┴──────────────┴──────────────┴──────────┘ │
+   │                                                             │
+   │  KILL SWITCH STATUS                                         │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │ Daily Loss Limit      ●  OK                         │   │
+   │  │ Consecutive Losses    ●  OK (0/3)                   │   │
+   │  │ API Health            ●  Connected (12ms)           │   │
+   │  │ IV Spike              ●  OK (VIX: 14.5)             │   │
+   │  │ End of Day            ●  2h 15m remaining           │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   │                                                             │
+   │  RISK EVENTS LOG                                            │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │ 12:45:32 | WARNING | Greek limit approaching        │   │
+   │  │ 11:20:15 | INFO    | Trade validated successfully   │   │
+   │  │ 10:05:43 | WARNING | VIX spike detected             │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   └─────────────────────────────────────────────────────────────┘
+
+2. Create ui/src/components/risk/LimitGauge.tsx:
+   
+   - Circular or linear progress gauge
+   - Color zones (green/yellow/red)
+   - Current value vs limit
+   - Tooltip with details
+   - Alert threshold markers
+
+3. Create ui/src/components/risk/GreeksPanel.tsx:
+   
+   - Visual representation of each Greek
+   - Position contribution breakdown
+   - Limit warnings
+   - Greeks over time chart
+   - What-if scenario calculator
+
+4. Create ui/src/components/risk/KillSwitchPanel.tsx:
+   
+   - Status of each kill switch trigger
+   - Manual activation button (with confirmation)
+   - Reset button (with auth)
+   - History of activations
+   - Current state explanation
+
+5. Create ui/src/components/risk/RiskEventsLog.tsx:
+   
+   - Real-time risk event stream
+   - Severity badges (INFO, WARNING, CRITICAL)
+   - Filter by type/severity
+   - Search functionality
+   - Export capability
+
+6. Create ui/src/components/risk/ExposureChart.tsx:
+   
+   - P&L vs spot price curve
+   - Payoff diagram for current position
+   - Breakeven points
+   - Max profit/loss lines
+
+7. Create ui/src/components/risk/PreTradeCheck.tsx:
+   
+   Pre-trade validation panel:
+   - Run validation on proposed trade
+   - Show all checks (pass/fail)
+   - Detailed rejection reasons
+   - Margin requirement
+   - Estimated slippage
+```
+
+**Status:** ⬜ Not Started
+
+---
+
+### Prompt 15.8: Order Management Interface
+```
+Create order management and execution UI:
+
+1. Create ui/src/app/orders/page.tsx:
+   
+   Layout:
+   ┌─────────────────────────────────────────────────────────────┐
+   │  ORDER MANAGEMENT                                           │
+   ├─────────────────────────────────────────────────────────────┤
+   │  ACTIVE ORDERS (2)                                          │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │ #ORD001 | NIFTY 25800 CE | BUY 25 | ₹150 | PENDING │   │
+   │  │ [Modify] [Cancel]                    Sent: 12:45:32 │   │
+   │  ├─────────────────────────────────────────────────────┤   │
+   │  │ #ORD002 | NIFTY 25850 CE | SELL 25 | ₹125 | PARTIAL│   │
+   │  │ Filled: 15/25 @ ₹124.50             [Cancel Rest]   │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   │                                                             │
+   │  ORDER ENTRY                                                │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │ Instrument: [NIFTY 25800 CE ▼]                      │   │
+   │  │ Side: [BUY ○] [SELL ○]                              │   │
+   │  │ Quantity: [25____] (lot size: 25)                   │   │
+   │  │ Price: [₹ 150.00] | LTP: ₹149.50                    │   │
+   │  │ Order Type: [LIMIT ▼]                               │   │
+   │  │ Algo: [PASSIVE ▼] (AGGRESSIVE/PASSIVE/SMART)        │   │
+   │  │                                                     │   │
+   │  │ Margin Required: ₹12,500                            │   │
+   │  │ [PLACE ORDER]                                       │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   │                                                             │
+   │  ORDER HISTORY                                              │
+   │  [Filters: Today ▼ | All Status ▼ | Search...]             │
+   │  ┌──────┬────────────┬──────┬────────┬────────┬─────────┐ │
+   │  │ Time │ Instrument │ Side │ Qty    │ Price  │ Status  │ │
+   │  ├──────┼────────────┼──────┼────────┼────────┼─────────┤ │
+   │  │12:30 │ 25800 CE   │ BUY  │ 25     │ ₹148.5 │ FILLED  │ │
+   │  │12:35 │ 25850 CE   │ SELL │ 25     │ ₹124.0 │ FILLED  │ │
+   │  │11:15 │ 25700 PE   │ BUY  │ 25     │ ₹165.0 │CANCELLED│ │
+   │  └──────┴────────────┴──────┴────────┴────────┴─────────┘ │
+   └─────────────────────────────────────────────────────────────┘
+
+2. Create ui/src/components/orders/ActiveOrders.tsx:
+   
+   - Real-time order status updates
+   - Modify order dialog
+   - Cancel with confirmation
+   - Fill progress indicator
+   - Time since sent
+
+3. Create ui/src/components/orders/OrderEntry.tsx:
+   
+   - Instrument search/dropdown
+   - Side toggle (BUY/SELL)
+   - Quantity input with lot size validation
+   - Price input with LTP reference
+   - Order type selector
+   - Execution algo selector
+   - Margin preview
+   - Submit with loading state
+
+4. Create ui/src/components/orders/SpreadBuilder.tsx:
+   
+   Spread/Multi-leg Order Builder:
+   - Add/remove legs
+   - Strike selection per leg
+   - Net debit/credit calculation
+   - Payoff preview
+   - One-click spread templates
+
+5. Create ui/src/components/orders/OrderHistory.tsx:
+   
+   - Filterable order history table
+   - Date range picker
+   - Status filter
+   - Export to CSV
+   - Order detail expansion
+
+6. Create ui/src/components/orders/ExecutionStats.tsx:
+   
+   - Fill rate statistics
+   - Average slippage
+   - Execution time distribution
+   - Comparison by algo type
+```
+
+**Status:** ⬜ Not Started
+
+---
+
+### Prompt 15.9: Configuration Management Interface
+```
+Create comprehensive configuration management UI:
+
+1. Create ui/src/app/config/page.tsx:
+   
+   Layout:
+   ┌─────────────────────────────────────────────────────────────┐
+   │  CONFIGURATION MANAGEMENT                                   │
+   ├─────────────────────────────────────────────────────────────┤
+   │  [Trading Config] [Risk Config] [Strategy Config] [API]    │
+   ├─────────────────────────────────────────────────────────────┤
+   │                                                             │
+   │  TRADING CONFIGURATION                                      │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │ Trading Hours                                       │   │
+   │  │ ├─ Start Time:     [09:25____]                     │   │
+   │  │ ├─ Stop New Entry: [14:45____]                     │   │
+   │  │ └─ Force Exit:     [15:15____]                     │   │
+   │  │                                                     │   │
+   │  │ Position Limits                                     │   │
+   │  │ ├─ Max Open Positions: [1________]                 │   │
+   │  │ ├─ Max Trades/Day:     [3________]                 │   │
+   │  │ └─ Max Lots/Trade:     [2________]                 │   │
+   │  │                                                     │   │
+   │  │ Instruments                                         │   │
+   │  │ ├─ [✓] NIFTY     (Lot: 25, Token: 256265)         │   │
+   │  │ └─ [✓] BANKNIFTY (Lot: 15, Token: 260105)         │   │
+   │  │                                                     │   │
+   │  │ [Save Changes] [Reset to Default] [Export]          │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   │                                                             │
+   └─────────────────────────────────────────────────────────────┘
+
+2. Create ui/src/components/config/TradingConfigForm.tsx:
+   
+   Editable trading configuration:
+   - Trading hours section
+   - Position limits section
+   - Instruments section with add/remove
+   - Save with validation
+   - Reset to default
+   - Config version history
+
+3. Create ui/src/components/config/RiskConfigForm.tsx:
+   
+   Risk Configuration:
+   - Daily loss limit (% and absolute)
+   - Per-trade risk limit
+   - Greek limits (delta, gamma, vega)
+   - Slippage limits
+   - Margin utilization limit
+   - Kill switch thresholds
+
+4. Create ui/src/components/config/StrategyConfigList.tsx:
+   
+   - List all strategy configs
+   - Edit each strategy's parameters
+   - Enable/disable strategies
+   - Clone strategy config
+   - Import/export configs
+
+5. Create ui/src/components/config/ApiCredentials.tsx:
+   
+   API Credentials Management:
+   - Zerodha API key (masked)
+   - Access token status
+   - Token refresh button
+   - Last refresh time
+   - Connection test button
+
+6. Create ui/src/components/config/ConfigHistory.tsx:
+   
+   - Version history of config changes
+   - Diff viewer between versions
+   - Rollback to previous version
+   - Change author and timestamp
+
+7. Create ui/src/components/config/ConfigExport.tsx:
+   
+   - Export all configs to JSON/YAML
+   - Import configs from file
+   - Validation on import
+   - Selective export
+```
+
+**Status:** ⬜ Not Started
+
+---
+
+### Prompt 15.10: System Health & Monitoring Interface
+```
+Create system health monitoring dashboard:
+
+1. Create ui/src/app/system/page.tsx:
+   
+   Layout:
+   ┌─────────────────────────────────────────────────────────────┐
+   │  SYSTEM HEALTH MONITOR                                      │
+   ├─────────────────────────────────────────────────────────────┤
+   │  SERVICE STATUS                                             │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │ ● Market Data Gateway  │ 8001 │ Healthy │ 5.2ms     │   │
+   │  │ ● Order Book Service   │ 8002 │ Healthy │ 3.1ms     │   │
+   │  │ ● Feature Engine       │ 8003 │ Healthy │ 12.5ms    │   │
+   │  │ ● Prediction Engine    │ 8004 │ Healthy │ 45.2ms    │   │
+   │  │ ● Strategy Engine      │ 8010 │ Healthy │ 8.3ms     │   │
+   │  │ ● Simulator Engine     │ 8006 │ Healthy │ 15.1ms    │   │
+   │  │ ● ML Engine            │ 8007 │ Healthy │ 22.4ms    │   │
+   │  │ ● TimescaleDB          │ 5434 │ Healthy │ 2.1ms     │   │
+   │  │ ● Redis Master         │ 6379 │ Healthy │ 0.8ms     │   │
+   │  │ ● PostgreSQL           │ 5432 │ Healthy │ 1.5ms     │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   │                                                             │
+   │  LATENCY METRICS                                            │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │          Gateway Tick Processing Latency             │   │
+   │  │    P50: 2.1μs  │  P95: 4.8μs  │  P99: 5.9μs         │   │
+   │  │    ▁▂▃▅▆▇█▇▆▅▃▂▁▁▂▃▄▅▆▇█▇▆▅▄▃▂▁                     │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   │                                                             │
+   │  RESOURCE USAGE                                             │
+   │  ┌──────────────┬──────────────┬──────────────────────────┐ │
+   │  │ CPU          │ Memory       │ Disk                     │ │
+   │  │ 23%          │ 4.2GB/16GB   │ 45GB/100GB               │ │
+   │  │ ████░░░░░░░░ │ ████████░░░░ │ █████████░░░░░░          │ │
+   │  └──────────────┴──────────────┴──────────────────────────┘ │
+   │                                                             │
+   │  DATA FRESHNESS                                             │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │ Last Tick:    2ms ago                               │   │
+   │  │ Last Feature: 150ms ago                             │   │
+   │  │ Last Signal:  5min ago                              │   │
+   │  │ DB Sync:      OK (lag: 0.5s)                        │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   └─────────────────────────────────────────────────────────────┘
+
+2. Create ui/src/components/system/ServiceStatus.tsx:
+   
+   - Grid of all services
+   - Health indicator (green/yellow/red)
+   - Last health check time
+   - Response latency
+   - Click to view details
+   - Restart button (with confirmation)
+
+3. Create ui/src/components/system/LatencyChart.tsx:
+   
+   - Real-time latency histogram
+   - P50, P95, P99 indicators
+   - Historical comparison
+   - Service selector
+   - Alert threshold line
+
+4. Create ui/src/components/system/ResourceMonitor.tsx:
+   
+   - CPU usage gauge
+   - Memory usage gauge
+   - Disk usage gauge
+   - Network I/O
+   - Per-container breakdown
+
+5. Create ui/src/components/system/LogViewer.tsx:
+   
+   - Aggregated logs from all services
+   - Real-time streaming
+   - Filter by service/level
+   - Search functionality
+   - Download logs
+
+6. Create ui/src/components/system/AlertsPanel.tsx:
+   
+   - Recent alerts list
+   - Severity badges
+   - Acknowledge button
+   - Alert history
+   - Configure alert rules
+
+7. Create ui/src/components/system/DatabaseStatus.tsx:
+   
+   - Connection status per DB
+   - Query performance stats
+   - Table sizes
+   - Replication lag
+   - Recent slow queries
+
+8. Create ui/src/components/system/DockerStatus.tsx:
+   
+   - Container status grid
+   - CPU/Memory per container
+   - Logs per container
+   - Restart/Stop buttons
+   - Image versions
+```
+
+**Status:** ⬜ Not Started
+
+---
+
+### Prompt 15.11: Unit Tests & Test Runner Interface
+```
+Create test management and execution UI:
+
+1. Create ui/src/app/tests/page.tsx:
+   
+   Layout:
+   ┌─────────────────────────────────────────────────────────────┐
+   │  TEST RUNNER                                                │
+   ├─────────────────────────────────────────────────────────────┤
+   │  TEST SUITES                                                │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │ [✓] Unit Tests           │ 156 tests │ ● All Pass  │   │
+   │  │ [✓] Integration Tests    │ 45 tests  │ ● All Pass  │   │
+   │  │ [✓] Strategy Tests       │ 28 tests  │ ● 2 Failed  │   │
+   │  │ [✓] API Tests            │ 89 tests  │ ● All Pass  │   │
+   │  │ [ ] Performance Tests    │ 12 tests  │ ○ Not Run   │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   │                                                             │
+   │  [Run Selected] [Run All] [Run Failed Only]                 │
+   │                                                             │
+   │  TEST RESULTS                                               │
+   │  ┌─────────────────────────────────────────────────────┐   │
+   │  │ Total: 330 | Passed: 328 | Failed: 2 | Skipped: 0   │   │
+   │  │ Duration: 45.2s                                     │   │
+   │  │                                                     │   │
+   │  │ FAILED TESTS:                                       │   │
+   │  │ ✗ test_momentum_strategy_entry_conditions           │   │
+   │  │   Expected momentum > 0.1, got 0.08                 │   │
+   │  │   File: tests/strategies/test_momentum.py:45        │   │
+   │  │   [View] [Debug] [Skip]                             │   │
+   │  │                                                     │   │
+   │  │ ✗ test_range_strategy_iv_threshold                  │   │
+   │  │   IV rank 38 below threshold 40                     │   │
+   │  │   File: tests/strategies/test_range.py:78           │   │
+   │  │   [View] [Debug] [Skip]                             │   │
+   │  └─────────────────────────────────────────────────────┘   │
+   │                                                             │
+   │  COVERAGE: 78.5%                                            │
+   │  ████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░        │
+   └─────────────────────────────────────────────────────────────┘
+
+2. Create ui/src/components/tests/TestSuiteList.tsx:
+   
+   - Expandable test suite tree
+   - Checkbox for selection
+   - Status indicator
+   - Test count
+   - Last run time
+   - Run duration
+
+3. Create ui/src/components/tests/TestRunner.tsx:
+   
+   - Run selected tests
+   - Real-time progress
+   - Live output streaming
+   - Stop button
+   - Parallel execution option
+
+4. Create ui/src/components/tests/TestResults.tsx:
+   
+   - Summary statistics
+   - Passed/Failed/Skipped counts
+   - Duration
+   - Failed test details
+   - Stack traces
+   - Expected vs Actual
+
+5. Create ui/src/components/tests/CoverageReport.tsx:
+   
+   - Overall coverage percentage
+   - Coverage by module
+   - Uncovered lines viewer
+   - Coverage trend chart
+   - Coverage badges
+
+6. Create ui/src/components/tests/TestHistory.tsx:
+   
+   - Historical test runs
+   - Pass rate trend
+   - Flaky test detection
+   - Performance regression alerts
+```
+
+**Status:** ⬜ Not Started
+
+---
+
+### Prompt 15.12: Real-time Notifications & Alerts
+```
+Create notification and alert management:
+
+1. Create ui/src/components/notifications/NotificationCenter.tsx:
+   
+   Notification Bell Dropdown:
+   ┌─────────────────────────────────────────────────────────────┐
+   │  🔔 Notifications (3 unread)                          [X]  │
+   ├─────────────────────────────────────────────────────────────┤
+   │  ● TRADE ENTRY                              2 min ago      │
+   │    Bull Call Spread entered on NIFTY                       │
+   │    Entry: ₹25.50 | Max Loss: ₹600                         │
+   ├─────────────────────────────────────────────────────────────┤
+   │  ● TRADE EXIT                               15 min ago     │
+   │    Target hit! P&L: +₹1,250                               │
+   ├─────────────────────────────────────────────────────────────┤
+   │  ○ RISK WARNING                             1 hour ago     │
+   │    Greek limit approaching (Delta: 45/50)                  │
+   ├─────────────────────────────────────────────────────────────┤
+   │  [Mark All Read] [Settings] [View All]                     │
+   └─────────────────────────────────────────────────────────────┘
+
+2. Create ui/src/components/notifications/AlertSettings.tsx:
+   
+   Alert Configuration:
+   - Trade alerts (entry/exit)
+   - Risk alerts (limits, kill switch)
+   - System alerts (service down, latency)
+   - Price alerts (custom levels)
+   - Delivery channels:
+     - In-app notifications
+     - Browser push
+     - Email
+     - Telegram
+
+3. Create ui/src/components/notifications/ToastNotification.tsx:
+   
+   - Real-time toast for important events
+   - Different styles by severity
+   - Action buttons
+   - Auto-dismiss with timer
+   - Sound alerts (optional)
+
+4. Create ui/src/components/notifications/AlertHistory.tsx:
+   
+   - Full alert history
+   - Filter by type/severity
+   - Search functionality
+   - Export capability
+
+5. Create WebSocket subscription for real-time alerts:
+   
+   // Subscribe to alert streams
+   ws.subscribe('mft:alerts', (alert) => {
+     showToast(alert);
+     updateNotificationCount();
+   });
+```
+
+**Status:** ⬜ Not Started
+
+---
+
+### Prompt 15.13: Mobile-Responsive Design & PWA
+```
+Create mobile-responsive design and PWA support:
+
+1. Update ui/tailwind.config.js for responsive breakpoints:
+   
+   screens: {
+     'sm': '640px',   // Mobile landscape
+     'md': '768px',   // Tablet
+     'lg': '1024px',  // Desktop
+     'xl': '1280px',  // Large desktop
+     '2xl': '1536px', // Ultra-wide
+   }
+
+2. Create ui/src/components/layout/MobileNav.tsx:
+   
+   - Bottom navigation for mobile
+   - Hamburger menu
+   - Quick action buttons
+   - Swipe gestures
+
+3. Create responsive dashboard layouts:
+   
+   Mobile Layout:
+   ┌─────────────────────┐
+   │  P&L: +₹1,250      │
+   │  Position: None     │
+   ├─────────────────────┤
+   │                     │
+   │   PRICE CHART       │
+   │   (Full width)      │
+   │                     │
+   ├─────────────────────┤
+   │ [Trade] [Alerts]    │
+   │ [Strategies]        │
+   └─────────────────────┘
+
+4. Create ui/src/app/manifest.json for PWA:
+   
+   {
+     "name": "MFT Trading Dashboard",
+     "short_name": "MFT",
+     "theme_color": "#0f172a",
+     "background_color": "#0f172a",
+     "display": "standalone",
+     "orientation": "any",
+     "icons": [...]
+   }
+
+5. Create service worker for offline support:
+   
+   - Cache static assets
+   - Cache API responses
+   - Background sync for orders
+   - Push notifications
+
+6. Create mobile-specific components:
+   
+   - SwipeableTradePanel
+   - MobileOrderEntry
+   - TouchFriendlyCharts
+   - GestureControls
+```
+
+**Status:** ⬜ Not Started
+
+---
+
+### Prompt 15.14: Dashboard Theming & Customization
+```
+Create theming and customization system:
+
+1. Create ui/src/lib/themes.ts:
+   
+   const themes = {
+     dark: {
+       name: 'Dark Mode',
+       colors: {
+         background: '#0f172a',
+         surface: '#1e293b',
+         primary: '#3b82f6',
+         success: '#22c55e',
+         danger: '#ef4444',
+         warning: '#f59e0b',
+         text: '#f8fafc',
+         muted: '#94a3b8',
+       }
+     },
+     light: {
+       name: 'Light Mode',
+       colors: {
+         background: '#ffffff',
+         surface: '#f8fafc',
+         primary: '#2563eb',
+         // ...
+       }
+     },
+     bloomberg: {
+       name: 'Bloomberg Terminal',
+       colors: {
+         background: '#000000',
+         surface: '#1a1a1a',
+         primary: '#ff6600',
+         text: '#ff6600',
+         // ...
+       }
+     },
+     tradingview: {
+       name: 'TradingView',
+       colors: {
+         background: '#131722',
+         surface: '#1e222d',
+         primary: '#2962ff',
+         // ...
+       }
+     }
+   };
+
+2. Create ui/src/components/settings/ThemeSelector.tsx:
+   
+   - Theme preview cards
+   - One-click theme switch
+   - Custom theme builder
+   - Import/export themes
+
+3. Create ui/src/components/settings/LayoutCustomizer.tsx:
+   
+   - Drag-and-drop widget arrangement
+   - Show/hide widgets
+   - Resize widgets
+   - Save layout presets
+   - Reset to default
+
+4. Create ui/src/components/settings/ChartSettings.tsx:
+   
+   - Default timeframe
+   - Chart style (candle/line/area)
+   - Indicator defaults
+   - Color schemes
+   - Grid visibility
+
+5. Create ui/src/store/preferences-store.ts:
+   
+   - Persist user preferences
+   - Sync across devices
+   - Default preferences
+```
+
+**Status:** ⬜ Not Started
+
+---
+
+### Prompt 15.15: UI Docker Integration & Deployment
+```
+Finalize UI Docker integration:
+
+1. Update ui/Dockerfile:
+   
+   # Build stage
+   FROM node:20-alpine AS builder
+   WORKDIR /app
+   COPY package*.json ./
+   RUN npm ci
+   COPY . .
+   ENV NEXT_TELEMETRY_DISABLED 1
+   RUN npm run build
+   
+   # Production stage
+   FROM node:20-alpine AS runner
+   WORKDIR /app
+   ENV NODE_ENV production
+   COPY --from=builder /app/public ./public
+   COPY --from=builder /app/.next/standalone ./
+   COPY --from=builder /app/.next/static ./.next/static
+   EXPOSE 3000
+   CMD ["node", "server.js"]
+
+2. Add to docker-compose.yml:
+   
+   mft-dashboard:
+     build:
+       context: ./ui
+       dockerfile: Dockerfile
+     image: mft/dashboard:latest
+     container_name: mft-dashboard
+     hostname: dashboard
+     restart: unless-stopped
+     networks:
+       - mft_external
+     ports:
+       - "3000:3000"
+     environment:
+       - NEXT_PUBLIC_GATEWAY_URL=http://localhost:8001
+       - NEXT_PUBLIC_FEATURE_URL=http://localhost:8003
+       - NEXT_PUBLIC_PREDICTION_URL=http://localhost:8004
+       - NEXT_PUBLIC_STRATEGY_URL=http://localhost:8010
+       - NEXT_PUBLIC_SIMULATOR_URL=http://localhost:8006
+       - NEXT_PUBLIC_ML_URL=http://localhost:8007
+       - NEXT_PUBLIC_WS_URL=ws://localhost:8001
+     depends_on:
+       - strategy-engine
+       - feature-engine
+       - simulator-engine
+       - ml-engine
+     healthcheck:
+       test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+       interval: 30s
+       timeout: 10s
+       retries: 3
+     labels:
+       - "com.mft.service=dashboard"
+       - "com.mft.component=ui"
+
+3. Create ui/src/app/api/health/route.ts:
+   
+   export async function GET() {
+     return Response.json({
+       status: 'healthy',
+       timestamp: new Date().toISOString()
+     });
+   }
+
+4. Create nginx.conf for production:
+   
+   - Reverse proxy to all services
+   - SSL termination
+   - Gzip compression
+   - Cache headers
+   - Rate limiting
+
+5. Create scripts/build-ui.ps1:
+   
+   # Build and deploy UI
+   cd ui
+   npm run build
+   docker-compose build mft-dashboard
+   docker-compose up -d mft-dashboard
+
+6. Final service port summary:
+   
+   | Service           | Port  | UI Route          |
+   |-------------------|-------|-------------------|
+   | Dashboard         | 3000  | /                 |
+   | Gateway           | 8001  | /api/gateway      |
+   | OrderBook         | 8002  | /api/orderbook    |
+   | Features          | 8003  | /api/features     |
+   | Prediction        | 8004  | /api/prediction   |
+   | Strategy          | 8010  | /api/strategy     |
+   | Simulator         | 8006  | /api/simulator    |
+   | ML Engine         | 8007  | /api/ml           |
+```
+
+**Status:** ⬜ Not Started
+
+---
+
 ## PROMPT USAGE TIPS
 
 1. **Copy entire prompt** including code blocks
@@ -2540,9 +3997,12 @@ Create go-live preparation:
 | Database Setup | 30-60 min |
 | Testing | 30-60 min |
 | Integration | 1-2 hours |
+| UI Component | 2-3 hours |
+| UI Page/Dashboard | 3-4 hours |
+| UI Integration | 2-3 hours |
 
-**Total Prompts:** ~45
-**Estimated Total Time:** 60-80 hours of development
+**Total Prompts:** ~68
+**Estimated Total Time:** 100-120 hours of development
 
 ---
 
@@ -2554,8 +4014,8 @@ Create go-live preparation:
 | Phase 2: Database | 6 | ✅ 6/6 | Redis, PostgreSQL, TimescaleDB running |
 | Phase 3: Market Data | 4 | ✅ 4/4 | Gateway, OrderBook, WebSocket live |
 | Phase 4: Features | 4 | ✅ 4/4 | Feature Engine with Numba JIT |
-| **Phase 5: Data & Options** | 5 | ⬜ 0/5 | **START HERE** - Collect data, enhance features, backtest |
-| Phase 6: Strategy | 5 | ⬜ 0/5 | Momentum, Range, Expiry strategies |
+| Phase 5: Data & Options | 5 | ✅ 5/5 | Historical data, enhanced features, backtest |
+| Phase 6: Strategy | 5 | ✅ 5/5 | 13 strategies implemented, Docker deployed |
 | Phase 7: Risk | 4 | ⬜ 0/4 | Pre-trade checks, kill switches |
 | Phase 8: OMS | 5 | ⬜ 0/5 | Order lifecycle, execution |
 | Phase 9: Position Sizing | 2 | ⬜ 0/2 | Dynamic sizing based on risk |
@@ -2564,7 +4024,8 @@ Create go-live preparation:
 | Phase 12: Testing | 4 | ⬜ 0/4 | Paper trading, simulation |
 | Phase 13: Integration | 4 | ⬜ 0/4 | Full system testing |
 | Phase 14: Final | 2 | ⬜ 0/2 | Documentation, go-live |
-| **TOTAL** | **53** | **18/53** | ~34% Complete |
+| **Phase 15: UI/UX** | **15** | ⬜ 0/15 | Professional trading dashboard |
+| **TOTAL** | **68** | **28/68** | ~41% Complete |
 
 ---
 
@@ -2572,37 +4033,57 @@ Create go-live preparation:
 
 **Phase 5 is CRITICAL - Don't skip these steps:**
 
-1. **5.1 Historical Data** → Need 6+ months data to train ML
-2. **5.2 Enhanced Features** → Add IV, Greeks, VIX, ATR, PCR
-3. **5.3 Backtesting** → Validate strategies BEFORE live trading
-4. **5.4 ML Models** → Only after data & backtest work
-5. **5.5 Prediction Engine** → Deploy ML models
+1. **5.1 Historical Data** → Need 6+ months data to train ML ✅
+2. **5.2 Enhanced Features** → Add IV, Greeks, VIX, ATR, PCR ✅
+3. **5.3 Backtesting** → Validate strategies BEFORE live trading ✅
+4. **5.4 ML Models** → Only after data & backtest work ✅
+5. **5.5 Prediction Engine** → Deploy ML models ✅
 
-**Then proceed to Phase 6 strategies, which have been rewritten with:**
+**Phase 6 strategies implemented with:**
+- 13 trading strategies (spreads, premium, volatility, intraday, sentiment)
 - Specific entry/exit rules
 - Position sizing logic
 - Risk:Reward calculations
 - Win rate targets
+
+**Phase 15 UI/UX provides:**
+- Professional trading dashboard with real-time data
+- Strategy management and configuration interface
+- Backtesting runner with visual reports
+- ML model training and monitoring
+- Risk management dashboard with kill switches
+- Order management and execution interface
+- System health monitoring
+- Mobile-responsive PWA support
 
 ---
 
 ## START HERE (for new chat)
 
 ```
-MFT System Phase 5 Start
+MFT System Current Status
 
-COMPLETED:
+COMPLETED SERVICES:
 - Gateway (8001): Real-time Zerodha WebSocket, 5.96μs P99
 - OrderBook (8002): VWAP, spreads
 - Features (8003): Numba JIT, 137μs P99
+- Prediction (8004): Regime & Direction ML models
+- Strategy (8010): 13 trading strategies deployed
+- Simulator (8006): Backtesting API with HTML reports
+- ML Engine (8007): Model training & inference
 - Databases: Redis (6379), PostgreSQL (5432), TimescaleDB (5434)
 
-NEXT (Phase 5.1): Historical Data Collection
-- Collect 12 months NIFTY/BANKNIFTY OHLCV
-- Collect 6 months options EOD data
-- Store in TimescaleDB
+BACKTEST RESULTS (6 months, profitable strategies):
+- Win Rate: 98% | Total P&L: +₹75,090 | Return: 37.55%
+- Strategies: Long Straddle, Iron Condor
 
-See prompts.md Phase 5 for detailed instructions.
+NEXT OPTIONS:
+1. Phase 7 (Risk Engine): Pre-trade checks, kill switches
+2. Phase 8 (OMS): Order lifecycle, execution
+3. Phase 15 (UI/UX): Professional trading dashboard
+
+RECOMMENDED: Start Phase 15 for UI/UX to interact with all APIs.
+See prompts.md Phase 15 for 15 detailed UI prompts.
 ```
 
 Good luck building your **profitable** MFT Trading System! 🚀💰

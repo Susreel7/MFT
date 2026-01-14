@@ -873,6 +873,240 @@ services:
           cpus: '0.5'
           memory: 256M
 
+  # -------------------------------------------------------------------------
+  # Prediction Engine Service - ML-based market predictions
+  # -------------------------------------------------------------------------
+  prediction-engine:
+    build:
+      context: ./docker/services/prediction-engine
+      dockerfile: Dockerfile
+    image: mft/prediction-engine:latest
+    container_name: mft-prediction-engine
+    hostname: prediction-engine
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8004:8004"
+    volumes:
+      - mft_logs:/app/logs
+      - ./ml/models:/app/models:ro  # Mount trained models (read-only)
+    environment:
+      # Redis connection
+      REDIS_HOST: redis-master
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
+      
+      # Model paths
+      REGIME_MODEL_PATH: /app/models/regime_classifier.onnx
+      DIRECTION_MODEL_PATH: /app/models/direction_model.onnx
+      REGIME_JOBLIB_PATH: /app/models/regime_classifier.joblib
+      DIRECTION_JOBLIB_PATH: /app/models/direction_model.joblib
+      
+      # Prediction settings
+      CONFIDENCE_THRESHOLD: "0.65"
+      
+      # API settings
+      PORT: 8004
+      HOST: 0.0.0.0
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8004/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    labels:
+      - "com.mft.service=prediction-engine"
+      - "com.mft.component=ml"
+      - "com.mft.version=1.0.0"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+  # -------------------------------------------------------------------------
+  # Strategy Engine Service - Trade signal generation
+  # -------------------------------------------------------------------------
+  strategy-engine:
+    build:
+      context: ./docker/services/strategy-engine
+      dockerfile: Dockerfile
+    image: mft/strategy-engine:latest
+    container_name: mft-strategy-engine
+    hostname: strategy-engine
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8010:8005"
+    volumes:
+      - mft_logs:/app/logs
+    environment:
+      # Redis connection
+      REDIS_HOST: redis-master
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
+      
+      # API settings
+      PORT: 8005
+      HOST: 0.0.0.0
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      feature-engine:
+        condition: service_healthy
+      prediction-engine:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8005/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    labels:
+      - "com.mft.service=strategy-engine"
+      - "com.mft.component=trading"
+      - "com.mft.version=1.0.0"
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+  # -------------------------------------------------------------------------
+  # Simulator Engine Service - Backtesting & Simulation
+  # -------------------------------------------------------------------------
+  simulator-engine:
+    build:
+      context: ./docker/services/simulator-engine
+      dockerfile: Dockerfile
+    image: mft/simulator-engine:latest
+    container_name: mft-simulator-engine
+    hostname: simulator-engine
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8006:8006"
+    volumes:
+      - mft_logs:/app/logs
+      - ./ml/reports:/app/reports
+    environment:
+      # TimescaleDB connection
+      TIMESCALE_HOST: timescale-primary
+      TIMESCALE_PORT: 5432
+      TIMESCALE_DB: mft_timeseries
+      TIMESCALE_USER: mft_admin
+      TIMESCALE_PASSWORD: ${TIMESCALE_PASSWORD:-change_this_timescale_password}
+      
+      # Redis connection
+      REDIS_HOST: redis-master
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
+      
+      # API settings
+      PORT: 8006
+      HOST: 0.0.0.0
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      timescale-primary:
+        condition: service_healthy
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8006/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    labels:
+      - "com.mft.service=simulator-engine"
+      - "com.mft.component=backtest"
+      - "com.mft.version=1.0.0"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  # -------------------------------------------------------------------------
+  # ML Engine Service - Model Training & Prediction
+  # -------------------------------------------------------------------------
+  ml-engine:
+    build:
+      context: ./docker/services/ml-engine
+      dockerfile: Dockerfile
+    image: mft/ml-engine:latest
+    container_name: mft-ml-engine
+    hostname: ml-engine
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8007:8007"
+    volumes:
+      - mft_logs:/app/logs
+      - ./ml/models:/app/models
+    environment:
+      # TimescaleDB connection
+      TIMESCALE_HOST: timescale-primary
+      TIMESCALE_PORT: 5432
+      TIMESCALE_DB: mft_timeseries
+      TIMESCALE_USER: mft_admin
+      TIMESCALE_PASSWORD: ${TIMESCALE_PASSWORD:-change_this_timescale_password}
+      
+      # Redis connection
+      REDIS_HOST: redis-master
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
+      
+      # API settings
+      PORT: 8007
+      HOST: 0.0.0.0
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      timescale-primary:
+        condition: service_healthy
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8007/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    labels:
+      - "com.mft.service=ml-engine"
+      - "com.mft.component=ml"
+      - "com.mft.version=1.0.0"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
 # =============================================================================
 # SERVICE PROFILES (Optional - for selective startup)
 # =============================================================================
