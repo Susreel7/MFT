@@ -1,0 +1,147 @@
+﻿{
+    "Throughput":  {
+                       "push_duration_sec":  24.98,
+                       "push_rate":  4,
+                       "push_count":  100
+                   },
+    "Errors":  [
+
+               ],
+    "Features":  {
+                     "candles_count":  375,
+                     "feature_vector":  {
+                                            "timestamp_ns":  1768357440545212042,
+                                            "instrument_token":  256265,
+                                            "version":  1,
+                                            "atm_iv":  0.0,
+                                            "iv_percentile":  0.0,
+                                            "iv_rank":  0.0,
+                                            "iv_skew":  0.0,
+                                            "rv_iv_spread":  0.0,
+                                            "vix_level":  0.0,
+                                            "iv_term_structure":  0.0,
+                                            "iv_change_5min":  0.0,
+                                            "iv_min_252d":  0.0,
+                                            "iv_max_252d":  0.0,
+                                            "spot_price":  25763.05,
+                                            "vwap":  0.0,
+                                            "vwap_deviation":  0.0,
+                                            "atr":  0.0,
+                                            "atr_pct":  0.0,
+                                            "atr_compression":  0.0,
+                                            "momentum_5":  -0.08861432022928105,
+                                            "momentum_10":  -0.2290664621914533,
+                                            "momentum_20":  -0.035503371850293945,
+                                            "day_range_pct":  1.0190296963213419,
+                                            "gap_size":  0.0,
+                                            "position_in_range":  0.5764367816091982,
+                                            "open_interest":  0,
+                                            "oi_change_pct":  0.0,
+                                            "oi_direction":  0,
+                                            "pcr_oi":  0.0,
+                                            "pcr_volume":  0.0,
+                                            "pcr_change":  0.0,
+                                            "cumulative_delta":  0.0,
+                                            "buy_ratio":  0.0,
+                                            "sell_ratio":  0.0,
+                                            "order_imbalance":  0.0,
+                                            "net_delta":  0.0,
+                                            "net_gamma":  0.0,
+                                            "net_theta":  0.0,
+                                            "net_vega":  0.0,
+                                            "delta_hedge_qty":  0.0,
+                                            "gamma_exposure":  0.0,
+                                            "theta_decay":  0.0,
+                                            "vega_exposure":  0.0,
+                                            "minutes_since_open":  0,
+                                            "minutes_to_close":  456,
+                                            "day_of_week":  2,
+                                            "days_to_expiry":  0,
+                                            "is_expiry_day":  false,
+                                            "is_weekly_expiry":  false,
+                                            "is_monthly_expiry":  false,
+                                            "bid_ask_spread":  0.003880232736359527,
+                                            "best_bid":  25771.65,
+                                            "best_ask":  25772.65,
+                                            "bid_qty":  0,
+                                            "ask_qty":  0,
+                                            "market_depth_imbalance":  0.0,
+                                            "liquidity_score":  0.5,
+                                            "long_buildup":  false,
+                                            "short_buildup":  false,
+                                            "long_unwinding":  false,
+                                            "short_covering":  false,
+                                            "is_valid":  true,
+                                            "has_volatility":  false,
+                                            "has_greeks":  false,
+                                            "has_orderflow":  false
+                                        },
+                     "orderbook_stats":  {
+                                             "service":  "orderbook",
+                                             "uptime_seconds":  372.77052760124207,
+                                             "tick_updates":  7780,
+                                             "depth_updates":  0,
+                                             "oi_updates":  0,
+                                             "parse_errors":  0,
+                                             "active_books":  2,
+                                             "latency":  {
+                                                             "count":  7780,
+                                                             "min_us":  4.001,
+                                                             "max_us":  4492.45,
+                                                             "avg_us":  288.2070187660668,
+                                                             "p50_us":  196.551,
+                                                             "p95_us":  865.305,
+                                                             "p99_us":  1363.131
+                                                         }
+                                         },
+                     "nifty_price":  25732.3,
+                     "ticks_stream_length":  null,
+                     "features_stream_length":  null
+                 },
+    "Latencies":  {
+                      "push_p99_ms":  552.94,
+                      "gateway_stats":  {
+                                            "P50":  2.25,
+                                            "P99":  0,
+                                            "Min":  1.499,
+                                            "Max":  3.116,
+                                            "Avg":  2.195
+                                        },
+                      "orderbook_stats":  {
+                                              "P50":  4.386,
+                                              "P99":  0,
+                                              "Min":  3.446,
+                                              "Max":  6.61,
+                                              "Avg":  4.597
+                                          },
+                      "feature_health":  {
+                                             "P50":  5.123,
+                                             "P99":  0,
+                                             "Min":  3.29,
+                                             "Max":  9.228,
+                                             "Avg":  5.225
+                                         },
+                      "orderbook_health":  {
+                                               "P50":  1.631,
+                                               "P99":  0,
+                                               "Min":  0.931,
+                                               "Max":  2.561,
+                                               "Avg":  1.612
+                                           },
+                      "push_avg_ms":  249.417,
+                      "gateway_health":  {
+                                             "P50":  1.854,
+                                             "P99":  0,
+                                             "Min":  0.887,
+                                             "Max":  4.513,
+                                             "Avg":  1.897
+                                         },
+                      "feature_current":  {
+                                              "P50":  6.554,
+                                              "P99":  0,
+                                              "Min":  4.778,
+                                              "Max":  9.702,
+                                              "Avg":  6.634
+                                          }
+                  }
+}

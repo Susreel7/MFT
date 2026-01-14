@@ -1,0 +1,50 @@
+[requires]
+# Core dependencies
+boost/1.83.0
+openssl/3.1.0
+nlohmann_json/3.11.2
+spdlog/1.12.0
+
+# HTTP client/server
+cpp-httplib/0.14.0
+
+# Redis client
+hiredis/1.2.0
+
+# PostgreSQL client
+libpqxx/7.8.0
+
+# ONNX Runtime for ML inference
+onnxruntime/1.16.0
+
+# Testing
+gtest/1.14.0
+
+# Additional utilities
+fmt/10.1.1
+yaml-cpp/0.8.0
+cxxopts/3.1.1
+date/3.0.1
+
+[generators]
+CMakeDeps
+CMakeToolchain
+
+[options]
+boost/*:shared=False
+boost/*:without_python=True
+boost/*:without_graph=True
+boost/*:without_log=True
+boost/*:without_mpi=True
+boost/*:without_random=True
+boost/*:without_regex=True
+boost/*:without_serialization=True
+boost/*:without_test=True
+boost/*:without_wave=True
+openssl/*:shared=False
+spdlog/*:header_only=True
+hiredis/*:with_ssl=True
+
+[layout]
+cmake_layout
+

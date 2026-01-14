@@ -1,0 +1,47 @@
+# =============================================================================
+# TimescaleDB Standby Dockerfile for MFT Trading System
+# Configured as streaming replication standby
+# =============================================================================
+
+FROM timescale/timescaledb:2.11.0-pg15
+
+LABEL maintainer="MFT Trading System"
+LABEL description="TimescaleDB Standby with streaming replication"
+
+# Install additional tools
+RUN apk add --no-cache \
+    bash \
+    curl \
+    jq \
+    && rm -rf /var/cache/apk/*
+
+# Create directories
+RUN mkdir -p /var/lib/postgresql/archive \
+    && mkdir -p /var/log/postgresql \
+    && mkdir -p /scripts \
+    && chown -R postgres:postgres /var/lib/postgresql/archive \
+    && chown -R postgres:postgres /var/log/postgresql \
+    && chown -R postgres:postgres /scripts
+
+# Copy scripts
+COPY standby/init-standby.sh /scripts/init-standby.sh
+COPY scripts/healthcheck.sh /scripts/healthcheck.sh
+COPY scripts/promote.sh /scripts/promote.sh
+
+# Make scripts executable
+RUN chmod +x /scripts/*.sh
+
+# Health check (longer start period for base backup)
+HEALTHCHECK --interval=10s --timeout=5s --start-period=120s --retries=3 \
+    CMD /scripts/healthcheck.sh
+
+# Expose PostgreSQL port
+EXPOSE 5432
+
+# Entrypoint script for standby initialization
+COPY standby/docker-entrypoint-standby.sh /usr/local/bin/docker-entrypoint-standby.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint-standby.sh
+
+ENTRYPOINT ["docker-entrypoint-standby.sh"]
+CMD ["postgres"]
+

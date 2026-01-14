@@ -1,0 +1,18 @@
+# =============================================================================
+# Pgpool-II Password File (pool_passwd)
+# MFT Trading System
+# =============================================================================
+# Format: username:password
+# Password should be md5 hashed or plain (if allow_clear_text_frontend_auth=on)
+# Generate: pg_md5 -m -u username password
+# =============================================================================
+
+# Admin user
+mft_admin:md5e8a48653851e28c69d0506508fb27fc5
+
+# Application user
+mft_user:md55e0c7a8e3ef48c8e7e7e0f1b8c9d2e3f
+
+# Replication user (for health checks)
+replicator:md5a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6
+

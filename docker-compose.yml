@@ -1,0 +1,884 @@
+# =============================================================================
+# MFT Trading System - Docker Compose Base Configuration
+# =============================================================================
+# This file defines the base infrastructure for the MFT trading system.
+# Services are organized by functionality with proper networking and volumes.
+#
+# Networks:
+#   - mft_external: Services exposed to host (monitoring, API gateway)
+#   - mft_internal: Isolated service-to-service communication
+#
+# Usage:
+#   docker-compose up -d              # Start all services
+#   docker-compose ps                 # Check service status
+#   docker-compose logs -f <service>  # Follow service logs
+#   docker-compose down               # Stop all services
+# =============================================================================
+
+# =============================================================================
+# NETWORKS
+# =============================================================================
+networks:
+  mft_external:
+    driver: bridge
+    name: mft_external
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+    labels:
+      - "com.mft.network=external"
+      - "com.mft.description=External network for exposed services"
+
+  mft_internal:
+    driver: bridge
+    name: mft_internal
+    internal: true  # No external access - isolated communication
+    ipam:
+      config:
+        - subnet: 172.29.0.0/16
+    labels:
+      - "com.mft.network=internal"
+      - "com.mft.description=Internal network for service communication"
+
+# =============================================================================
+# VOLUMES - Persistent Data Storage
+# =============================================================================
+volumes:
+  # PostgreSQL primary data
+  mft_postgres_data:
+    driver: local
+    name: mft_postgres_data
+    labels:
+      - "com.mft.volume=postgres"
+      - "com.mft.description=PostgreSQL primary data"
+
+  # PostgreSQL standby data
+  mft_postgres_standby_data:
+    driver: local
+    name: mft_postgres_standby_data
+    labels:
+      - "com.mft.volume=postgres-standby"
+
+  # Redis data
+  mft_redis_data:
+    driver: local
+    name: mft_redis_data
+    labels:
+      - "com.mft.volume=redis"
+      - "com.mft.description=Redis master data"
+
+  # Redis replica data
+  mft_redis_replica_data:
+    driver: local
+    name: mft_redis_replica_data
+    labels:
+      - "com.mft.volume=redis-replica"
+
+  # TimescaleDB primary data
+  mft_timescale_data:
+    driver: local
+    name: mft_timescale_data
+    labels:
+      - "com.mft.volume=timescale"
+      - "com.mft.description=TimescaleDB primary data"
+
+  # TimescaleDB standby data
+  mft_timescale_standby_data:
+    driver: local
+    name: mft_timescale_standby_data
+    labels:
+      - "com.mft.volume=timescale-standby"
+
+  # Application logs
+  mft_logs:
+    driver: local
+    name: mft_logs
+    labels:
+      - "com.mft.volume=logs"
+      - "com.mft.description=Application logs"
+
+  # ML models
+  mft_models:
+    driver: local
+    name: mft_models
+    labels:
+      - "com.mft.volume=models"
+      - "com.mft.description=ML model storage"
+
+  # Configuration files
+  mft_config:
+    driver: local
+    name: mft_config
+    labels:
+      - "com.mft.volume=config"
+      - "com.mft.description=Configuration files"
+
+  # Backtest data
+  mft_backtest_data:
+    driver: local
+    name: mft_backtest_data
+    labels:
+      - "com.mft.volume=backtest"
+      - "com.mft.description=Backtest historical data"
+
+# =============================================================================
+# SERVICES
+# =============================================================================
+services:
+
+  # ===========================================================================
+  # POSTGRESQL CLUSTER (Transactional Data)
+  # ===========================================================================
+  
+  postgres-primary:
+    build:
+      context: ./docker/postgres
+      dockerfile: Dockerfile
+    image: mft-postgres:15
+    container_name: mft-postgres-primary
+    hostname: postgres-primary
+    restart: unless-stopped
+    networks:
+      - mft_internal
+    ports:
+      - "5432:5432"  # Expose for development - remove in production
+    volumes:
+      - mft_postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/primary:/docker-entrypoint-initdb.d:ro
+      - ./docker/postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./docker/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./migrations:/migrations:ro
+      - mft_logs:/var/log/postgresql
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mft_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mft_secure_password}
+      POSTGRES_DB: ${POSTGRES_DB:-mft_trading}
+      PGDATA: /var/lib/postgresql/data/pgdata
+      # Replication settings
+      POSTGRES_REPLICATION_USER: ${POSTGRES_REPLICATION_USER:-replicator}
+      POSTGRES_REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:-repl_password}
+    command: >
+      postgres
+      -c config_file=/etc/postgresql/postgresql.conf
+      -c hba_file=/etc/postgresql/pg_hba.conf
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mft_admin} -d ${POSTGRES_DB:-mft_trading}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    labels:
+      - "com.mft.service=database"
+      - "com.mft.role=primary"
+      - "com.mft.cluster=postgresql"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  postgres-standby:
+    build:
+      context: ./docker/postgres
+      dockerfile: Dockerfile.standby
+    image: mft-postgres-standby:15
+    container_name: mft-postgres-standby
+    hostname: postgres-standby
+    restart: unless-stopped
+    networks:
+      - mft_internal
+    ports:
+      - "5433:5432"  # Different port for standby
+    volumes:
+      - mft_postgres_standby_data:/var/lib/postgresql/data
+      - ./docker/postgres/standby:/scripts:ro
+      - mft_logs:/var/log/postgresql
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mft_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mft_secure_password}
+      POSTGRES_DB: ${POSTGRES_DB:-mft_trading}
+      PGDATA: /var/lib/postgresql/data/pgdata
+      # Primary connection for replication
+      POSTGRES_PRIMARY_HOST: postgres-primary
+      POSTGRES_PRIMARY_PORT: 5432
+      POSTGRES_REPLICATION_USER: ${POSTGRES_REPLICATION_USER:-replicator}
+      POSTGRES_REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:-repl_password}
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mft_admin} -d ${POSTGRES_DB:-mft_trading}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    labels:
+      - "com.mft.service=database"
+      - "com.mft.role=standby"
+      - "com.mft.cluster=postgresql"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  pgpool:
+    image: pgpool/pgpool:latest
+    container_name: mft-pgpool
+    hostname: pgpool
+    restart: unless-stopped
+    networks:
+      - mft_internal
+    ports:
+      - "5430:5432"  # Pgpool SQL port
+    environment:
+      # Backend servers
+      PGPOOL_BACKEND_NODES: "0:postgres-primary:5432,1:postgres-standby:5432"
+      PGPOOL_BACKEND_APPLICATION_NAMES: "primary,standby"
+      
+      # Admin credentials
+      PGPOOL_ADMIN_USERNAME: ${PGPOOL_ADMIN_USER:-pgpool_admin}
+      PGPOOL_ADMIN_PASSWORD: ${PGPOOL_ADMIN_PASSWORD:-pgpool_admin_password}
+      
+      # PostgreSQL credentials
+      PGPOOL_POSTGRES_USERNAME: ${POSTGRES_USER:-mft_admin}
+      PGPOOL_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mft_secure_password}
+      
+      # SR Check (streaming replication)
+      PGPOOL_SR_CHECK_USER: ${POSTGRES_REPLICATION_USER:-replicator}
+      PGPOOL_SR_CHECK_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:-repl_password}
+      
+      # Health check
+      PGPOOL_HEALTH_CHECK_USER: ${POSTGRES_USER:-mft_admin}
+      PGPOOL_HEALTH_CHECK_PASSWORD: ${POSTGRES_PASSWORD:-mft_secure_password}
+      PGPOOL_HEALTH_CHECK_PERIOD: 10
+      PGPOOL_HEALTH_CHECK_TIMEOUT: 5
+      PGPOOL_HEALTH_CHECK_MAX_RETRIES: 3
+      
+      # Load balancing
+      PGPOOL_ENABLE_LOAD_BALANCING: "yes"
+      PGPOOL_ENABLE_STATEMENT_LOAD_BALANCING: "yes"
+      
+      # Connection settings
+      PGPOOL_NUM_INIT_CHILDREN: 32
+      PGPOOL_MAX_POOL: 4
+      
+      # Enable pool_hba
+      PGPOOL_ENABLE_POOL_HBA: "yes"
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+      postgres-standby:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "pgpool", "show", "pool_nodes"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    labels:
+      - "com.mft.service=database"
+      - "com.mft.role=pooler"
+      - "com.mft.cluster=postgresql"
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+  # ===========================================================================
+  # REDIS CLUSTER (Cache / Hot Data)
+  # ===========================================================================
+  
+  redis-master:
+    build:
+      context: ./docker/redis
+      dockerfile: Dockerfile
+    image: mft-redis:7
+    container_name: mft-redis-master
+    hostname: redis-master
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external  # Added for local testing
+    ports:
+      - "6379:6379"  # Expose for development
+    volumes:
+      - mft_redis_data:/data
+      - ./docker/redis/redis-master.conf:/usr/local/etc/redis/redis.conf:ro
+      - mft_logs:/var/log/redis
+    environment:
+      REDIS_MODE: standalone
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
+      CONFIG_FILE: /usr/local/etc/redis/redis.conf
+      ALERT_WEBHOOK: ${ALERT_WEBHOOK:-}
+    healthcheck:
+      test: ["CMD", "/scripts/healthcheck.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    labels:
+      - "com.mft.service=cache"
+      - "com.mft.role=master"
+      - "com.mft.cluster=redis"
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+
+  redis-replica:
+    build:
+      context: ./docker/redis
+      dockerfile: Dockerfile
+    image: mft-redis:7
+    container_name: mft-redis-replica
+    hostname: redis-replica
+    restart: unless-stopped
+    networks:
+      - mft_internal
+    ports:
+      - "6380:6379"
+    volumes:
+      - mft_redis_replica_data:/data
+      - ./docker/redis/redis-replica.conf:/usr/local/etc/redis/redis.conf:ro
+      - mft_logs:/var/log/redis
+    environment:
+      REDIS_MODE: replica
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
+      REDIS_MASTER_HOST: redis-master
+      REDIS_MASTER_PORT: 6379
+      CONFIG_FILE: /usr/local/etc/redis/redis.conf
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/scripts/healthcheck.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    labels:
+      - "com.mft.service=cache"
+      - "com.mft.role=replica"
+      - "com.mft.cluster=redis"
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+
+  redis-sentinel-1:
+    build:
+      context: ./docker/redis
+      dockerfile: Dockerfile
+    image: mft-redis:7
+    container_name: mft-redis-sentinel-1
+    hostname: redis-sentinel-1
+    restart: unless-stopped
+    networks:
+      - mft_internal
+    ports:
+      - "26379:26379"
+    volumes:
+      - ./docker/redis/sentinel.conf:/usr/local/etc/redis/sentinel.conf:ro
+      - mft_logs:/var/log/redis
+    environment:
+      REDIS_MODE: sentinel
+      REDIS_MASTER_NAME: ${REDIS_MASTER_NAME:-mymaster}
+      REDIS_MASTER_HOST: redis-master
+      REDIS_MASTER_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
+      CONFIG_FILE: /usr/local/etc/redis/sentinel.conf
+      SENTINEL_PORT: 26379
+      ALERT_WEBHOOK: ${ALERT_WEBHOOK:-}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/scripts/healthcheck.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    labels:
+      - "com.mft.service=cache"
+      - "com.mft.role=sentinel"
+      - "com.mft.cluster=redis"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 128M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+
+  redis-sentinel-2:
+    build:
+      context: ./docker/redis
+      dockerfile: Dockerfile
+    image: mft-redis:7
+    container_name: mft-redis-sentinel-2
+    hostname: redis-sentinel-2
+    restart: unless-stopped
+    networks:
+      - mft_internal
+    ports:
+      - "26380:26379"
+    volumes:
+      - ./docker/redis/sentinel.conf:/usr/local/etc/redis/sentinel.conf:ro
+      - mft_logs:/var/log/redis
+    environment:
+      REDIS_MODE: sentinel
+      REDIS_MASTER_NAME: ${REDIS_MASTER_NAME:-mymaster}
+      REDIS_MASTER_HOST: redis-master
+      REDIS_MASTER_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
+      CONFIG_FILE: /usr/local/etc/redis/sentinel.conf
+      SENTINEL_PORT: 26379
+      ALERT_WEBHOOK: ${ALERT_WEBHOOK:-}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/scripts/healthcheck.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    labels:
+      - "com.mft.service=cache"
+      - "com.mft.role=sentinel"
+      - "com.mft.cluster=redis"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 128M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+
+  redis-sentinel-3:
+    build:
+      context: ./docker/redis
+      dockerfile: Dockerfile
+    image: mft-redis:7
+    container_name: mft-redis-sentinel-3
+    hostname: redis-sentinel-3
+    restart: unless-stopped
+    networks:
+      - mft_internal
+    ports:
+      - "26381:26379"
+    volumes:
+      - ./docker/redis/sentinel.conf:/usr/local/etc/redis/sentinel.conf:ro
+      - mft_logs:/var/log/redis
+    environment:
+      REDIS_MODE: sentinel
+      REDIS_MASTER_NAME: ${REDIS_MASTER_NAME:-mymaster}
+      REDIS_MASTER_HOST: redis-master
+      REDIS_MASTER_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
+      CONFIG_FILE: /usr/local/etc/redis/sentinel.conf
+      SENTINEL_PORT: 26379
+      ALERT_WEBHOOK: ${ALERT_WEBHOOK:-}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/scripts/healthcheck.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    labels:
+      - "com.mft.service=cache"
+      - "com.mft.role=sentinel"
+      - "com.mft.cluster=redis"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 128M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+
+  # ===========================================================================
+  # TIMESCALEDB CLUSTER (Time-Series Data)
+  # ===========================================================================
+  
+  timescale-primary:
+    build:
+      context: ./docker/timescaledb
+      dockerfile: Dockerfile
+    image: mft-timescaledb:2.11-pg15
+    container_name: mft-timescale-primary
+    hostname: timescale-primary
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "5434:5432"
+    volumes:
+      - mft_timescale_data:/var/lib/postgresql/data
+      - ./docker/timescaledb/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./docker/timescaledb/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - mft_logs:/var/log/postgresql
+    environment:
+      POSTGRES_USER: ${TIMESCALE_USER:-mft_admin}
+      POSTGRES_PASSWORD: ${TIMESCALE_PASSWORD:-timescale_secure_password}
+      POSTGRES_DB: ${TIMESCALE_DB:-mft_timeseries}
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_REPLICATION_USER: ${TIMESCALE_REPLICATION_USER:-ts_replicator}
+      POSTGRES_REPLICATION_PASSWORD: ${TIMESCALE_REPLICATION_PASSWORD:-ts_repl_password}
+      # TimescaleDB specific
+      TIMESCALEDB_TELEMETRY: "off"
+    healthcheck:
+      test: ["CMD", "/scripts/healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    labels:
+      - "com.mft.service=timeseries"
+      - "com.mft.role=primary"
+      - "com.mft.cluster=timescaledb"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+
+  timescale-standby:
+    build:
+      context: ./docker/timescaledb
+      dockerfile: Dockerfile.standby
+    image: mft-timescaledb-standby:2.11-pg15
+    container_name: mft-timescale-standby
+    hostname: timescale-standby
+    restart: unless-stopped
+    networks:
+      - mft_internal
+    ports:
+      - "5435:5432"
+    volumes:
+      - mft_timescale_standby_data:/var/lib/postgresql/data
+      - mft_logs:/var/log/postgresql
+    environment:
+      POSTGRES_USER: ${TIMESCALE_USER:-mft_admin}
+      POSTGRES_PASSWORD: ${TIMESCALE_PASSWORD:-timescale_secure_password}
+      POSTGRES_DB: ${TIMESCALE_DB:-mft_timeseries}
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_PRIMARY_HOST: timescale-primary
+      POSTGRES_PRIMARY_PORT: 5432
+      POSTGRES_REPLICATION_USER: ${TIMESCALE_REPLICATION_USER:-ts_replicator}
+      POSTGRES_REPLICATION_PASSWORD: ${TIMESCALE_REPLICATION_PASSWORD:-ts_repl_password}
+      TIMESCALEDB_TELEMETRY: "off"
+    depends_on:
+      timescale-primary:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/scripts/healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    labels:
+      - "com.mft.service=timeseries"
+      - "com.mft.role=standby"
+      - "com.mft.cluster=timescaledb"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+
+  timescale-pgpool:
+    image: pgpool/pgpool:latest
+    container_name: mft-timescale-pgpool
+    hostname: timescale-pgpool
+    restart: unless-stopped
+    networks:
+      - mft_internal
+    ports:
+      - "5436:5432"
+    environment:
+      # Backend servers
+      PGPOOL_BACKEND_NODES: "0:timescale-primary:5432,1:timescale-standby:5432"
+      PGPOOL_BACKEND_APPLICATION_NAMES: "ts_primary,ts_standby"
+      
+      # Admin credentials
+      PGPOOL_ADMIN_USERNAME: ${PGPOOL_ADMIN_USER:-pgpool_admin}
+      PGPOOL_ADMIN_PASSWORD: ${PGPOOL_ADMIN_PASSWORD:-pgpool_admin_password}
+      
+      # PostgreSQL credentials
+      PGPOOL_POSTGRES_USERNAME: ${TIMESCALE_USER:-mft_admin}
+      PGPOOL_POSTGRES_PASSWORD: ${TIMESCALE_PASSWORD:-timescale_secure_password}
+      
+      # SR Check (streaming replication)
+      PGPOOL_SR_CHECK_USER: ${TIMESCALE_REPLICATION_USER:-ts_replicator}
+      PGPOOL_SR_CHECK_PASSWORD: ${TIMESCALE_REPLICATION_PASSWORD:-ts_repl_password}
+      
+      # Health check
+      PGPOOL_HEALTH_CHECK_USER: ${TIMESCALE_USER:-mft_admin}
+      PGPOOL_HEALTH_CHECK_PASSWORD: ${TIMESCALE_PASSWORD:-timescale_secure_password}
+      PGPOOL_HEALTH_CHECK_PERIOD: 10
+      PGPOOL_HEALTH_CHECK_TIMEOUT: 5
+      PGPOOL_HEALTH_CHECK_MAX_RETRIES: 3
+      
+      # Load balancing
+      PGPOOL_ENABLE_LOAD_BALANCING: "yes"
+      PGPOOL_ENABLE_STATEMENT_LOAD_BALANCING: "yes"
+      
+      # Connection settings (higher for time-series workload)
+      PGPOOL_NUM_INIT_CHILDREN: 64
+      PGPOOL_MAX_POOL: 8
+      PGPOOL_CHILD_LIFE_TIME: 300
+      PGPOOL_CLIENT_IDLE_LIMIT: 0
+      PGPOOL_CONNECTION_LIFE_TIME: 0
+      
+      # Failover
+      PGPOOL_ENABLE_POOL_HBA: "yes"
+      PGPOOL_AUTO_FAILBACK: "yes"
+    depends_on:
+      timescale-primary:
+        condition: service_healthy
+      timescale-standby:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "pgpool", "show", "pool_nodes"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    labels:
+      - "com.mft.service=timeseries"
+      - "com.mft.role=pooler"
+      - "com.mft.cluster=timescaledb"
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+# ===========================================================================
+# MFT SERVICES
+# ===========================================================================
+
+  # -------------------------------------------------------------------------
+  # Market Data Gateway - Real-time market data ingestion
+  # -------------------------------------------------------------------------
+  market-data-gateway:
+    build:
+      context: ./docker/services/market-data-gateway
+      dockerfile: Dockerfile.python
+    image: mft/market-data-gateway-py:latest
+    container_name: mft-market-data-gateway
+    hostname: market-data-gateway
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./config:/app/config:ro  # Mount credentials.yaml
+      - mft_logs:/app/logs
+    environment:
+      # Redis connection
+      REDIS_HOST: redis-master
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
+      
+      # Streams
+      TICK_STREAM: mft:ticks
+      DEPTH_STREAM: mft:depth
+      
+      # API settings
+      API_PORT: 8001
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      
+      # Default instruments (NIFTY, BANKNIFTY indices)
+      DEFAULT_INSTRUMENTS: ${DEFAULT_INSTRUMENTS:-256265,260105}
+      
+      # Operating mode: auto, realtime, historical, simulation
+      OPERATING_MODE: ${OPERATING_MODE:-auto}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.mft.service=market-data"
+      - "com.mft.component=gateway"
+      - "com.mft.version=1.0.0"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+  # -------------------------------------------------------------------------
+  # Order Book Service - L2 Order Books with Real-time Metrics
+  # -------------------------------------------------------------------------
+  orderbook-service:
+    build:
+      context: ./docker/services/orderbook
+      dockerfile: Dockerfile.python
+    image: mft/orderbook-service-py:latest
+    container_name: mft-orderbook-service
+    hostname: orderbook-service
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8002:8002"
+    volumes:
+      - ./config:/app/config:ro
+      - mft_logs:/var/log/mft
+    environment:
+      # HTTP Server
+      ORDERBOOK_HOST: "0.0.0.0"
+      ORDERBOOK_PORT: 8002
+      
+      # Redis connection
+      REDIS_HOST: redis-master
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
+      
+      # Stream configuration
+      TICK_STREAM: "mft:ticks"
+      DEPTH_STREAM: "mft:depth"
+      
+      # Logging
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    labels:
+      - "com.mft.service=orderbook"
+      - "com.mft.component=service"
+      - "com.mft.version=1.0.0"
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+  # -------------------------------------------------------------------------
+  # Feature Engine Service - Real-time feature calculation
+  # -------------------------------------------------------------------------
+  feature-engine:
+    build:
+      context: ./docker/services/feature-engine
+      dockerfile: Dockerfile
+    image: mft/feature-engine-py:latest
+    container_name: mft-feature-engine
+    hostname: feature-engine
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8003:8003"
+    volumes:
+      - mft_logs:/app/logs
+    environment:
+      # Redis connection
+      REDIS_HOST: redis-master
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
+      
+      # Streams
+      TICK_STREAM: mft:ticks
+      DEPTH_STREAM: mft:depth
+      FEATURE_STREAM: mft:features
+      
+      # Default instruments
+      DEFAULT_INSTRUMENTS: ${DEFAULT_INSTRUMENTS:-256265,260105}
+      
+      # API settings
+      API_PORT: 8003
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    labels:
+      - "com.mft.service=feature-engine"
+      - "com.mft.impl=python"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+# =============================================================================
+# SERVICE PROFILES (Optional - for selective startup)
+# =============================================================================
+# Use profiles to start specific service groups:
+#   docker-compose --profile databases up -d   # Start only databases
+#   docker-compose --profile cache up -d       # Start only Redis
+#   docker-compose --profile all up -d         # Start everything
+# =============================================================================
+

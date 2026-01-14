@@ -1,0 +1,139 @@
+# =============================================================================
+# MFT Trading System - Trading Configuration
+# =============================================================================
+# This file contains all trading-related parameters for the MFT system.
+# Modify these values according to your trading requirements.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Trading Time Rules (IST - Indian Standard Time)
+# -----------------------------------------------------------------------------
+trading_hours:
+  market_open: "09:15"          # NSE market opens
+  trading_start: "09:25"        # Skip first 10 minutes of volatility
+  new_entry_stop: "14:45"       # No new entries after this time
+  force_exit: "15:15"           # Force exit all positions
+  market_close: "15:30"         # NSE market closes
+  
+  # Blackout periods (no trading during these times)
+  blackout_periods:
+    - start: "09:15"
+      end: "09:25"
+      reason: "Opening volatility"
+    - start: "15:15"
+      end: "15:30"
+      reason: "Closing period - exit only"
+
+# -----------------------------------------------------------------------------
+# Capital Configuration
+# -----------------------------------------------------------------------------
+capital:
+  total_capital: 200000         # Total trading capital in INR (₹2 Lakhs)
+  deployed_capital: 200000      # Capital available for trading
+  reserve_capital: 0            # Reserve (not used for trading)
+
+# -----------------------------------------------------------------------------
+# Position Limits
+# -----------------------------------------------------------------------------
+position_limits:
+  max_open_positions: 1         # Maximum concurrent open positions
+  max_trades_per_day: 3         # Maximum trades allowed per day
+  pyramiding_allowed: false     # NEVER pyramid into positions
+  averaging_down_allowed: false # NEVER average down losing positions
+
+# -----------------------------------------------------------------------------
+# Risk Parameters (as fraction of capital)
+# -----------------------------------------------------------------------------
+risk_parameters:
+  max_risk_per_trade: 0.003     # 0.3% of capital per trade
+  max_daily_loss: 0.015         # 1.5% of capital daily loss limit
+  max_margin_usage: 0.40        # 40% maximum margin utilization
+  
+  # Calculated values (for reference)
+  # With ₹2L capital:
+  #   max_risk_per_trade = ₹600
+  #   max_daily_loss = ₹3,000
+  #   max_margin_usage = ₹80,000
+
+# -----------------------------------------------------------------------------
+# Instruments Configuration
+# -----------------------------------------------------------------------------
+instruments:
+  nifty:
+    symbol: "NIFTY"
+    exchange: "NSE"
+    segment: "NFO"
+    lot_size: 25                # Updated lot size
+    tick_size: 0.05
+    strike_interval: 50         # Strike price intervals
+    expiry_day: "thursday"      # Weekly expiry
+    tradingsymbol_format: "NIFTY{expiry}{strike}{type}"
+    
+  banknifty:
+    symbol: "BANKNIFTY"
+    exchange: "NSE"
+    segment: "NFO"
+    lot_size: 15                # Updated lot size
+    tick_size: 0.05
+    strike_interval: 100        # Strike price intervals
+    expiry_day: "wednesday"     # Weekly expiry (changed from thursday)
+    tradingsymbol_format: "BANKNIFTY{expiry}{strike}{type}"
+
+# Default instrument for trading
+default_instrument: "nifty"
+
+# -----------------------------------------------------------------------------
+# Order Configuration
+# -----------------------------------------------------------------------------
+order_settings:
+  order_type: "LIMIT"           # ONLY limit orders allowed
+  market_orders_allowed: false  # NEVER use market orders
+  
+  spread_entry_sequence: "hedge_first"  # Always enter hedge leg first
+  spread_exit_sequence: "main_first"    # Exit main leg first
+  
+  partial_fill_threshold: 0.60  # 60% fill required to proceed
+  order_timeout_seconds: 30     # Cancel unfilled orders after this
+  
+  # Retry configuration
+  max_order_retries: 3
+  retry_delay_ms: 500
+  price_improvement_ticks: 2    # Improve price by 2 ticks on retry
+
+# -----------------------------------------------------------------------------
+# Slippage Settings
+# -----------------------------------------------------------------------------
+slippage:
+  max_slippage_percent: 0.10    # 10% of spread value max slippage
+  expected_slippage_percent: 0.05  # 5% expected slippage for sizing
+  
+  # Slippage estimation parameters
+  liquidity_factor: 0.02        # Impact per 1% of volume
+  volatility_factor: 0.01       # Additional slippage in high volatility
+
+# -----------------------------------------------------------------------------
+# Trading Mode
+# -----------------------------------------------------------------------------
+execution_mode: "paper"         # Options: "live", "paper", "shadow", "backtest"
+
+# Mode descriptions:
+#   live    - Real money trading
+#   paper   - Live data, virtual trades
+#   shadow  - Live data, generate signals but no execution
+#   backtest - Historical data testing
+
+# -----------------------------------------------------------------------------
+# Logging and Monitoring
+# -----------------------------------------------------------------------------
+logging:
+  level: "INFO"                 # DEBUG, INFO, WARNING, ERROR
+  log_all_ticks: false          # Log every tick (very verbose)
+  log_order_book: false         # Log order book updates
+  log_signals: true             # Log trading signals
+  log_orders: true              # Log all order activity
+  
+# Performance metrics
+metrics:
+  publish_interval_seconds: 5   # Publish metrics every 5 seconds
+  retain_history_days: 30       # Keep metrics for 30 days
+

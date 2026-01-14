@@ -1,0 +1,31 @@
+# =============================================================================
+# MFT Trading System - Test Dependencies
+# =============================================================================
+
+# Testing framework
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+pytest-timeout>=2.2.0
+pytest-cov>=4.1.0
+
+# HTTP client
+requests>=2.31.0
+aiohttp>=3.9.0
+
+# Database clients
+redis>=5.0.0
+psycopg2-binary>=2.9.9
+
+# Async support
+asyncio>=3.4.3
+
+# Mocking
+pytest-mock>=3.12.0
+
+# Performance testing
+locust>=2.20.0
+
+# Utilities
+python-dateutil>=2.8.2
+pytz>=2024.1
+

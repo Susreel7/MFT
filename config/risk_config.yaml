@@ -1,0 +1,232 @@
+# =============================================================================
+# MFT Trading System - Risk Configuration
+# =============================================================================
+# This file contains all risk management parameters including kill switches,
+# Greek limits, and exposure limits.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Kill Switch Configuration
+# -----------------------------------------------------------------------------
+kill_switches:
+  # Daily loss limit kill switch
+  daily_loss_limit:
+    enabled: true
+    threshold: 0.015            # 1.5% of capital
+    action: "flatten_and_disable"
+    alert_priority: "HIGH"
+    recovery: "next_trading_day"
+    
+  # Consecutive loss kill switch
+  consecutive_loss:
+    enabled: true
+    threshold: 3                # 3 consecutive losses
+    action: "pause_and_reduce"
+    pause_duration_minutes: 30
+    size_reduction_factor: 0.50 # Reduce size by 50%
+    alert_priority: "MEDIUM"
+    recovery: "after_pause"
+    
+  # API health kill switch
+  api_health:
+    enabled: true
+    latency_threshold_ms: 500   # Max acceptable latency
+    disconnect_action: "no_new_trades"
+    reconnect_attempts: 5
+    reconnect_delay_ms: 1000
+    alert_priority: "HIGH"
+    
+  # IV spike kill switch
+  iv_spike:
+    enabled: true
+    threshold_percent: 0.20     # 20% change in 5 minutes
+    time_window_minutes: 5
+    action: "no_new_trades"
+    alert_priority: "MEDIUM"
+    
+  # End of day kill switch
+  end_of_day:
+    enabled: true
+    trigger_time: "15:15"
+    action: "force_exit_all"
+    no_exceptions: true
+    alert_priority: "HIGH"
+    
+  # Manual emergency stop
+  emergency_stop:
+    enabled: true
+    action: "flatten_and_disable"
+    requires_confirmation: false
+    alert_priority: "CRITICAL"
+
+# -----------------------------------------------------------------------------
+# Greek Limits (Portfolio Level)
+# -----------------------------------------------------------------------------
+greek_limits:
+  # Net Delta limit
+  delta:
+    enabled: true
+    max_positive: 50            # Max long delta
+    max_negative: -50           # Max short delta
+    warning_threshold: 0.80     # Warn at 80% of limit
+    action_on_breach: "no_new_trades"
+    
+  # Net Gamma limit
+  gamma:
+    enabled: true
+    max_positive: 10            # Max long gamma
+    max_negative: -10           # Max short gamma
+    warning_threshold: 0.80
+    action_on_breach: "no_new_trades"
+    
+  # Net Vega limit
+  vega:
+    enabled: true
+    max_positive: 100           # Max long vega
+    max_negative: -100          # Max short vega
+    warning_threshold: 0.80
+    action_on_breach: "no_new_trades"
+    
+  # Net Theta (informational only)
+  theta:
+    enabled: true
+    max_positive: 500           # Max theta collection
+    max_negative: -500          # Max theta decay
+    warning_threshold: 0.80
+    action_on_breach: "alert_only"
+
+# -----------------------------------------------------------------------------
+# Slippage Limits
+# -----------------------------------------------------------------------------
+slippage_limits:
+  # Per-order slippage
+  per_order:
+    max_percent: 0.10           # 10% of order value
+    max_absolute: 500           # ₹500 maximum
+    action_on_breach: "cancel_order"
+    
+  # Per-trade slippage (all legs combined)
+  per_trade:
+    max_percent: 0.15           # 15% of spread value
+    max_absolute: 1000          # ₹1,000 maximum
+    action_on_breach: "review_and_alert"
+    
+  # Daily cumulative slippage
+  daily_cumulative:
+    max_percent: 0.005          # 0.5% of capital
+    max_absolute: 1000          # ₹1,000 maximum
+    action_on_breach: "reduce_size"
+
+# -----------------------------------------------------------------------------
+# Margin Limits
+# -----------------------------------------------------------------------------
+margin_limits:
+  # Maximum margin utilization
+  max_utilization:
+    threshold: 0.40             # 40% of capital
+    warning_threshold: 0.35     # Warn at 35%
+    action_on_breach: "no_new_trades"
+    
+  # Peak margin buffer
+  peak_margin:
+    buffer_percent: 0.20        # Keep 20% buffer for peaks
+    intraday_spike_allowance: 1.5  # Allow 1.5x normal for spikes
+    
+  # Margin call threshold
+  margin_call:
+    threshold: 0.80             # 80% of available margin
+    action: "alert_and_reduce"
+    alert_priority: "HIGH"
+
+# -----------------------------------------------------------------------------
+# Exposure Limits
+# -----------------------------------------------------------------------------
+exposure_limits:
+  # Per-underlying exposure
+  per_underlying:
+    max_notional: 500000        # ₹5L max notional per underlying
+    max_lots: 10                # Max lots per underlying
+    
+  # Gross exposure
+  gross_exposure:
+    max_notional: 1000000       # ₹10L max gross notional
+    warning_threshold: 0.80
+    
+  # Net exposure
+  net_exposure:
+    max_notional: 300000        # ₹3L max net notional
+    warning_threshold: 0.80
+
+# -----------------------------------------------------------------------------
+# Liquidity Requirements (Pre-Trade)
+# -----------------------------------------------------------------------------
+liquidity_requirements:
+  # Bid-ask spread
+  max_bid_ask_spread_percent: 0.02  # 2% of option price
+  
+  # Minimum volume
+  min_volume_contracts: 50      # Minimum 50 contracts traded
+  
+  # Order size vs liquidity
+  max_order_size_percent: 0.10  # Order < 10% of visible liquidity
+  
+  # Minimum open interest
+  min_open_interest: 1000       # Minimum OI at strike
+
+# -----------------------------------------------------------------------------
+# P&L Thresholds
+# -----------------------------------------------------------------------------
+pnl_thresholds:
+  # Per-position thresholds
+  per_position:
+    max_loss_percent: 0.003     # 0.3% of capital (aligns with risk_per_trade)
+    target_profit_factor: 1.5   # Risk:Reward ratio
+    
+  # Daily P&L alerts
+  daily_alerts:
+    profit_alert: 0.01          # Alert on 1% profit
+    loss_warning: 0.01          # Warn on 1% loss
+    loss_critical: 0.015        # Critical at 1.5% loss
+
+# -----------------------------------------------------------------------------
+# Recovery Procedures
+# -----------------------------------------------------------------------------
+recovery_procedures:
+  # After daily loss limit hit
+  daily_loss_recovery:
+    wait_period: "next_trading_day"
+    size_on_return: 0.50        # Start with 50% size
+    full_size_after_wins: 2     # Return to full size after 2 wins
+    
+  # After consecutive losses
+  consecutive_loss_recovery:
+    wait_period_minutes: 30
+    size_on_return: 0.50
+    full_size_after_wins: 1
+    
+  # After API issues
+  api_recovery:
+    verify_connectivity: true
+    test_order_required: false  # Don't require test order
+    wait_period_seconds: 60
+
+# -----------------------------------------------------------------------------
+# Alerting Configuration
+# -----------------------------------------------------------------------------
+alerting:
+  # Telegram alerts
+  telegram:
+    enabled: true
+    alert_levels: ["HIGH", "CRITICAL"]
+    throttle_seconds: 60        # Don't spam - min 60s between alerts
+    
+  # Email alerts
+  email:
+    enabled: false              # Enable when configured
+    alert_levels: ["CRITICAL"]
+    
+  # Log alerts
+  logging:
+    enabled: true
+    alert_levels: ["MEDIUM", "HIGH", "CRITICAL"]
+

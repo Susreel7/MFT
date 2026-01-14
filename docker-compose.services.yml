@@ -1,0 +1,176 @@
+# =============================================================================
+# MFT Trading System - Services Override (Python Implementation)
+# =============================================================================
+# Use this file for testing with Python-based services:
+#   docker-compose -f docker-compose.yml -f docker-compose.services.yml up -d
+# =============================================================================
+
+version: '3.9'
+
+services:
+  # -------------------------------------------------------------------------
+  # Market Data Gateway (Python)
+  # -------------------------------------------------------------------------
+  market-data-gateway:
+    build:
+      context: ./docker/services/market-data-gateway
+      dockerfile: Dockerfile.python
+    image: mft/market-data-gateway-py:latest
+    container_name: mft-market-data-gateway
+    hostname: market-data-gateway
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./config:/app/config:ro        # Mount credentials.yaml
+      - mft_logs:/app/logs
+    environment:
+      # Redis connection
+      REDIS_HOST: redis-master
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-change_this_redis_password}
+      
+      # Streams
+      TICK_STREAM: mft:ticks
+      DEPTH_STREAM: mft:depth
+      
+      # API settings
+      API_PORT: 8001
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      
+      # Default instruments (NIFTY=256265, BANKNIFTY=260105)
+      DEFAULT_INSTRUMENTS: ${DEFAULT_INSTRUMENTS:-256265,260105}
+      
+      # Operating mode: auto (detect market), realtime, historical
+      OPERATING_MODE: ${OPERATING_MODE:-auto}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.mft.service=market-data"
+      - "com.mft.impl=python"
+
+  # -------------------------------------------------------------------------
+  # Order Book Service (Python)
+  # -------------------------------------------------------------------------
+  orderbook-service:
+    build:
+      context: ./docker/services/orderbook
+      dockerfile: Dockerfile.python
+    image: mft/orderbook-service-py:latest
+    container_name: mft-orderbook-service
+    hostname: orderbook-service
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8002:8002"
+    volumes:
+      - mft_logs:/app/logs
+    environment:
+      # Redis connection
+      REDIS_HOST: redis-master
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-change_this_redis_password}
+      
+      # Streams
+      TICK_STREAM: mft:ticks
+      DEPTH_STREAM: mft:depth
+      OI_STREAM: mft:oi
+      
+      # Consumer config
+      CONSUMER_GROUP: orderbook_service
+      CONSUMER_NAME: consumer_1
+      BATCH_SIZE: 100
+      
+      # VWAP window (5 minutes)
+      VWAP_WINDOW_SEC: 300
+      
+      # API settings
+      ORDERBOOK_PORT: 8002
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      market-data-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.mft.service=orderbook"
+      - "com.mft.impl=python"
+
+  # -------------------------------------------------------------------------
+  # Feature Engine Service (Python)
+  # -------------------------------------------------------------------------
+  feature-engine:
+    build:
+      context: ./docker/services/feature-engine
+      dockerfile: Dockerfile
+    image: mft/feature-engine-py:latest
+    container_name: mft-feature-engine
+    hostname: feature-engine
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8003:8003"
+    volumes:
+      - mft_logs:/app/logs
+    environment:
+      # Redis connection
+      REDIS_HOST: redis-master
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-change_this_redis_password}
+      
+      # TimescaleDB connection
+      TIMESCALE_HOST: timescale-primary
+      TIMESCALE_PORT: 5432
+      TIMESCALE_DB: mft_timeseries
+      TIMESCALE_USER: mft_admin
+      TIMESCALE_PASSWORD: ${TIMESCALE_PASSWORD:-timescale_secure_password}
+      
+      # Streams
+      TICK_STREAM: mft:ticks
+      DEPTH_STREAM: mft:depth
+      FEATURE_STREAM: mft:features
+      
+      # Calculation interval (ms)
+      CALCULATION_INTERVAL_MS: 100
+      
+      # Default instruments (NIFTY=256265, BANKNIFTY=260105)
+      DEFAULT_INSTRUMENTS: ${DEFAULT_INSTRUMENTS:-256265,260105}
+      
+      # API settings
+      API_PORT: 8003
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      market-data-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    labels:
+      - "com.mft.service=feature-engine"
+      - "com.mft.impl=python"
+

@@ -1,0 +1,370 @@
+# =============================================================================
+# MFT Trading System - Strategy Configuration
+# =============================================================================
+# This file contains parameters for all trading strategies.
+# Each strategy has its own entry conditions, trade structure, and exit rules.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Global Strategy Settings
+# -----------------------------------------------------------------------------
+global:
+  # Regime-strategy mapping
+  regime_strategy_map:
+    LOW_VOL_RANGE:
+      - "debit_spread"
+      - "controlled_straddle"
+    VOLATILITY_EXPANSION:
+      - "debit_spread"
+    POST_EVENT_COOLDOWN:
+      - "iv_crush_spread"
+    CHOPPY_NO_TRADE: []         # No strategies allowed
+    
+  # Default enabled strategies
+  enabled_strategies:
+    - "debit_spread"
+    - "controlled_straddle"
+    - "iv_crush_spread"
+    
+  # Strategy priority (higher = evaluated first)
+  strategy_priority:
+    debit_spread: 100
+    controlled_straddle: 90
+    iv_crush_spread: 80
+
+# -----------------------------------------------------------------------------
+# Strategy 1: Debit Spread
+# -----------------------------------------------------------------------------
+debit_spread:
+  enabled: true
+  description: "Directional trade with defined risk using vertical spreads"
+  
+  # Entry conditions (ALL must be true)
+  entry_conditions:
+    allowed_regimes:
+      - "LOW_VOL_RANGE"
+      - "VOLATILITY_EXPANSION"
+      
+    # Price vs VWAP for direction
+    vwap_filter:
+      enabled: true
+      bullish_condition: "price > vwap"
+      bearish_condition: "price < vwap"
+      min_distance_percent: 0.001  # 0.1% from VWAP
+      
+    # Order flow alignment
+    order_flow:
+      enabled: true
+      min_alignment_score: 0.6  # 60% alignment with direction
+      lookback_minutes: 5
+      
+    # IV conditions
+    iv_conditions:
+      max_iv_percentile: 70     # IV < 70th percentile
+      min_iv_percentile: 20     # Avoid too low IV
+      
+    # Time window
+    time_window:
+      start: "09:25"
+      end: "14:45"
+      
+    # Minimum signal confidence
+    min_confidence: 0.65        # 65% ML model confidence
+    
+  # Trade structure
+  trade_structure:
+    spread_type: "vertical"     # Vertical debit spread
+    spread_width_points: 50     # 50 points between strikes
+    
+    # Strike selection
+    long_strike: "ATM"          # Buy ATM option
+    short_strike: "OTM"         # Sell OTM option
+    
+    # Direction determination
+    bullish_structure:
+      long_leg: "CE"            # Buy ATM Call
+      short_leg: "CE"           # Sell OTM Call
+    bearish_structure:
+      long_leg: "PE"            # Buy ATM Put
+      short_leg: "PE"           # Sell OTM Put
+      
+    # Expiry selection
+    expiry_preference: "weekly_current"  # Current week expiry
+    min_days_to_expiry: 1       # Don't trade on expiry day
+    
+  # Exit conditions
+  exit_conditions:
+    # Profit target
+    target:
+      type: "percent_of_max_profit"
+      value: 0.40               # 40% of max profit
+      
+    # Stop loss
+    stop_loss:
+      type: "percent_of_max_loss"
+      value: 0.50               # 50% of max loss
+      
+    # Time-based exit
+    time_stop:
+      enabled: true
+      max_holding_minutes: 20   # Exit after 20 minutes
+      
+    # Regime-based exit
+    regime_exit:
+      enabled: true
+      exit_on_regimes:
+        - "CHOPPY_NO_TRADE"
+        
+    # Trailing stop (optional)
+    trailing_stop:
+      enabled: false
+      activation_percent: 0.25  # Activate at 25% profit
+      trail_percent: 0.10       # Trail by 10%
+      
+  # Risk parameters
+  risk:
+    max_risk_per_trade: 0.003   # 0.3% of capital
+    position_size_method: "fixed_risk"  # Size based on max loss
+
+# -----------------------------------------------------------------------------
+# Strategy 2: Controlled Straddle
+# -----------------------------------------------------------------------------
+controlled_straddle:
+  enabled: true
+  description: "Volatility expansion capture using long straddle"
+  
+  # Entry conditions (ALL must be true)
+  entry_conditions:
+    allowed_regimes:
+      - "LOW_VOL_RANGE"         # Range about to break
+      
+    # ATR compression (range squeeze)
+    atr_compression:
+      enabled: true
+      min_compression_ratio: 0.70  # ATR compressed to 70% of normal
+      lookback_periods: 20
+      
+    # IV conditions
+    iv_conditions:
+      trend: "rising"           # IV must be rising
+      min_5min_change: 0.02     # Minimum 2% rise in 5 minutes
+      
+    # Open Interest building
+    oi_conditions:
+      enabled: true
+      min_oi_change_percent: 0.05  # 5% OI increase on both sides
+      lookback_minutes: 15
+      
+    # VIX condition
+    vix_condition:
+      enabled: true
+      max_vix: 18               # VIX < 18 (calm before storm)
+      
+    # Time window
+    time_window:
+      start: "09:25"
+      end: "14:45"
+      
+    # Minimum signal confidence
+    min_confidence: 0.60
+    
+  # Trade structure
+  trade_structure:
+    position_type: "long_straddle"
+    
+    # Strike selection
+    ce_strike: "ATM"            # ATM Call
+    pe_strike: "ATM"            # ATM Put (same strike)
+    
+    # Expiry selection
+    expiry_preference: "weekly_current"
+    min_days_to_expiry: 1
+    
+  # Exit conditions
+  exit_conditions:
+    # Profit target
+    target:
+      type: "percent_of_entry"
+      value: 0.30               # 30% profit on combined position
+      
+    # Stop loss
+    stop_loss:
+      type: "percent_of_entry"
+      value: 0.25               # 25% of entry cost
+      
+    # Time-based exit
+    time_stop:
+      enabled: true
+      max_holding_minutes: 10   # Exit FAST - only 10 minutes
+      
+    # Leg-out on direction confirmation
+    leg_out:
+      enabled: true
+      direction_confirmation_threshold: 0.7
+      exit_losing_leg: true     # Exit losing leg early
+      let_winner_run: true      # Let winning leg run
+      
+    # Regime-based exit
+    regime_exit:
+      enabled: true
+      exit_on_regimes:
+        - "CHOPPY_NO_TRADE"
+        
+  # Risk parameters
+  risk:
+    max_risk_per_trade: 0.003   # 0.3% of capital
+    position_size_method: "fixed_risk"
+
+# -----------------------------------------------------------------------------
+# Strategy 3: IV Crush Spread (Credit Spread)
+# -----------------------------------------------------------------------------
+iv_crush_spread:
+  enabled: true
+  description: "Post-event premium decay capture using credit spreads"
+  
+  # Entry conditions (ALL must be true)
+  entry_conditions:
+    allowed_regimes:
+      - "POST_EVENT_COOLDOWN"   # After large move
+      
+    # Large move detection
+    large_move:
+      enabled: true
+      atr_multiplier: 1.5       # Move > 1.5x normal ATR
+      lookback_periods: 20
+      
+    # IV spike detection
+    iv_spike:
+      enabled: true
+      min_iv_percentile: 80     # IV > 80th percentile
+      
+    # Price stalling
+    price_stall:
+      enabled: true
+      momentum_threshold: 0.1   # Momentum near zero
+      stall_duration_minutes: 5
+      
+    # ML prediction
+    ml_prediction:
+      enabled: true
+      predict_iv_decrease: true
+      min_confidence: 0.65
+      
+    # Time window
+    time_window:
+      start: "09:25"
+      end: "14:45"
+      
+  # Trade structure
+  trade_structure:
+    spread_type: "credit_spread"  # SELL spread (collect premium)
+    spread_width_points: 50     # 50 points between strikes
+    
+    # Direction: Opposite to prior move
+    direction_rule: "opposite_to_prior_move"
+    
+    # If market fell -> Sell Put Spread (bullish bias)
+    # If market rose -> Sell Call Spread (bearish bias)
+    after_down_move:
+      sell_leg: "PE"            # Sell OTM Put
+      buy_leg: "PE"             # Buy further OTM Put (hedge)
+    after_up_move:
+      sell_leg: "CE"            # Sell OTM Call
+      buy_leg: "CE"             # Buy further OTM Call (hedge)
+      
+    # Strike selection
+    short_strike_distance: 50   # 50 points OTM
+    long_strike_distance: 100   # 100 points OTM (hedge)
+    
+    # Expiry selection
+    expiry_preference: "weekly_current"
+    min_days_to_expiry: 1
+    
+    # IMPORTANT: Never sell naked options!
+    naked_selling_allowed: false
+    
+  # Exit conditions
+  exit_conditions:
+    # Profit target
+    target:
+      type: "percent_of_credit"
+      value: 0.50               # 50% of credit received
+      
+    # Stop loss
+    stop_loss:
+      type: "percent_of_credit"
+      value: 1.00               # 100% of credit (max loss = credit)
+      
+    # Time-based exit
+    time_stop:
+      enabled: true
+      max_holding_minutes: 30   # Longer holding for theta decay
+      
+    # IV-based exit
+    iv_exit:
+      enabled: true
+      exit_on_iv_drop_percent: 0.15  # Exit if IV drops 15%
+      
+    # Regime-based exit
+    regime_exit:
+      enabled: true
+      exit_on_regimes:
+        - "CHOPPY_NO_TRADE"
+        - "VOLATILITY_EXPANSION"  # Exit if vol picks up again
+        
+  # Risk parameters
+  risk:
+    max_risk_per_trade: 0.003   # 0.3% of capital
+    position_size_method: "fixed_risk"
+    # Max risk = spread width - credit received
+
+# -----------------------------------------------------------------------------
+# Strike Selection Parameters
+# -----------------------------------------------------------------------------
+strike_selection:
+  # ATM calculation
+  atm_method: "nearest"         # Nearest strike to spot
+  atm_rounding: "round"         # round, floor, ceil
+  
+  # Liquidity-based adjustment
+  liquidity_adjustment:
+    enabled: true
+    prefer_liquid_strikes: true
+    max_strikes_away: 2         # Can move 2 strikes for liquidity
+    
+  # Moneyness bounds
+  moneyness_bounds:
+    max_itm_percent: 0.02       # Max 2% ITM
+    max_otm_percent: 0.05       # Max 5% OTM
+
+# -----------------------------------------------------------------------------
+# Signal Generation
+# -----------------------------------------------------------------------------
+signal_generation:
+  # Minimum bar interval between signals
+  min_signal_interval_seconds: 30
+  
+  # Signal expiry
+  signal_validity_seconds: 60   # Signal expires in 60 seconds
+  
+  # Conflicting signals
+  conflicting_signal_handling: "latest"  # Use latest signal
+  
+  # Signal confirmation
+  require_confirmation: false   # Don't require multiple confirmations
+  confirmation_bars: 1
+
+# -----------------------------------------------------------------------------
+# Backtesting Parameters
+# -----------------------------------------------------------------------------
+backtesting:
+  # Slippage simulation
+  simulated_slippage_percent: 0.05
+  
+  # Fill simulation
+  fill_probability: 0.95        # 95% fill rate
+  partial_fill_probability: 0.10
+  
+  # Execution delay
+  simulated_delay_ms: 100
+
