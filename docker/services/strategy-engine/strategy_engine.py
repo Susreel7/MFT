@@ -955,7 +955,18 @@ class StrategyEngine:
                 index_name = TOKEN_MAP.get(token)
                 
                 if index_name and index_name in ['NIFTY', 'BANKNIFTY']:
-                    self.scalping_engine.update_index(index_name, price, volume)
+                    # =================================================================
+                    # FIX #2 (v3.3.1): Pass 1 for volume in scalping mode
+                    # =================================================================
+                    # Zerodha index "volume" is cumulative, delayed, not tick-accurate
+                    # Scalping uses tick intensity as the only participation proxy
+                    # Passing volume=1 (constant) prevents accidental influence on logic
+                    # while still satisfying TechnicalEngine's add_tick(price, volume)
+                    # =================================================================
+                    if self.scalping_mode:
+                        self.scalping_engine.update_index(index_name, price, volume=1)
+                    else:
+                        self.scalping_engine.update_index(index_name, price, volume)
                 
                 # Handle option ticks using our token map
                 elif token in option_token_map:
@@ -977,52 +988,67 @@ class StrategyEngine:
                     )
                     options_updated += 1
             
-            # Fallback: Also fetch option chain data from Redis for option prices
-            # (This is used by simulation mode or external-data service)
-            for index_name in ['NIFTY', 'BANKNIFTY']:
-                chain_data = await self.redis_client.get(f'mft:optionchain:{index_name}')
-                if chain_data:
-                    try:
-                        chain = json.loads(chain_data)
-                        strikes = chain.get('strikes', {})
-                        
-                        for strike_str, data in strikes.items():
-                            if not isinstance(data, dict):
-                                continue
+            # =================================================================
+            # FIX #1 (v3.3.1): DISABLE option chain fallback in scalping mode
+            # =================================================================
+            # Option chain data is slower than ticks - prices can be stale by seconds
+            # In scalping mode, this can cause:
+            # - Overwriting fresh tick prices with stale chain prices
+            # - False impulse failures
+            # - Wrong scratch exits
+            # - Spread distortion
+            #
+            # Scalping must be TICK-ONLY, no slow data.
+            # =================================================================
+            if self.scalping_mode:
+                pass  # DO NOT pull option_chain data - use ticks only
+            else:
+                # Fallback: Also fetch option chain data from Redis for option prices
+                # (This is used by simulation mode or external-data service)
+                for index_name in ['NIFTY', 'BANKNIFTY']:
+                    chain_data = await self.redis_client.get(f'mft:optionchain:{index_name}')
+                    if chain_data:
+                        try:
+                            chain = json.loads(chain_data)
+                            strikes = chain.get('strikes', {})
                             
-                            # Extract strike number from key (may be like "58900" or "BANK58900")
-                            try:
-                                strike = int(strike_str)
-                            except ValueError:
-                                # Extract digits from end of string
-                                digits = ''.join(filter(str.isdigit, strike_str))
-                                if not digits:
+                            for strike_str, data in strikes.items():
+                                if not isinstance(data, dict):
                                     continue
-                                strike = int(digits[-5:])  # Last 5 digits for strike
-                            
-                            # Update CE option
-                            ce_price = data.get('ce_price', 0)
-                            if ce_price > 0:
-                                self.scalping_engine.update_option(
-                                    index_name, strike, "CE",
-                                    price=ce_price,
-                                    bid=ce_price - 0.5,
-                                    ask=ce_price + 0.5,
-                                    volume=data.get('ce_volume', 1)
-                                )
-                            
-                            # Update PE option
-                            pe_price = data.get('pe_price', 0)
-                            if pe_price > 0:
-                                self.scalping_engine.update_option(
-                                    index_name, strike, "PE",
-                                    price=pe_price,
-                                    bid=pe_price - 0.5,
-                                    ask=pe_price + 0.5,
-                                    volume=data.get('pe_volume', 1)
-                                )
-                    except json.JSONDecodeError:
-                        pass
+                                
+                                # Extract strike number from key (may be like "58900" or "BANK58900")
+                                try:
+                                    strike = int(strike_str)
+                                except ValueError:
+                                    # Extract digits from end of string
+                                    digits = ''.join(filter(str.isdigit, strike_str))
+                                    if not digits:
+                                        continue
+                                    strike = int(digits[-5:])  # Last 5 digits for strike
+                                
+                                # Update CE option
+                                ce_price = data.get('ce_price', 0)
+                                if ce_price > 0:
+                                    self.scalping_engine.update_option(
+                                        index_name, strike, "CE",
+                                        price=ce_price,
+                                        bid=ce_price - 0.5,
+                                        ask=ce_price + 0.5,
+                                        volume=data.get('ce_volume', 1)
+                                    )
+                                
+                                # Update PE option
+                                pe_price = data.get('pe_price', 0)
+                                if pe_price > 0:
+                                    self.scalping_engine.update_option(
+                                        index_name, strike, "PE",
+                                        price=pe_price,
+                                        bid=pe_price - 0.5,
+                                        ask=pe_price + 0.5,
+                                        volume=data.get('pe_volume', 1)
+                                    )
+                        except json.JSONDecodeError:
+                            pass
                         
         except Exception as e:
             logger.warning(f"Error consuming ticks: {e}")
@@ -1467,6 +1493,20 @@ class StrategyEngine:
             'long_straddle',
             'orb_breakout',
         }
+        
+        # =================================================================
+        # FIX #4 (v3.3.1): Disable non-scalping strategies in scalping mode
+        # =================================================================
+        # When SCALPING_MODE=true, other strategies should NOT run because:
+        # - Extra CPU load
+        # - Confusing logs
+        # - Edge-case entry races on restarts
+        #
+        # Let scalping be EXCLUSIVE.
+        # =================================================================
+        if self.scalping_mode:
+            self.enabled_strategies = set()  # Disable all non-scalping strategies
+            logger.info("Scalping mode: Disabled all non-scalping strategies")
     
     async def run(self):
         """Main run loop"""
@@ -1739,10 +1779,21 @@ class StrategyEngine:
                 # Assume neutral exit
                 pnl = 0
         
-        # Estimate transaction costs
-        # Brokerage: ~₹40/trade, STT: ~0.05% on sell
-        fees = 80 + (entry_price * lot_size * lots * 0.001)
-        pnl_after_fees = pnl - fees
+        # =================================================================
+        # FIX #3 (v3.3.1): Fees already included for scalping
+        # =================================================================
+        # ScalpingEngine already calculates and includes fees in its P&L
+        # Position Monitor sends net P&L (after fees)
+        # Double-counting fees causes under-reporting of scalping P&L
+        # =================================================================
+        if self.scalping_mode:
+            fees = 0  # Already accounted upstream in ScalpingEngine
+            pnl_after_fees = pnl  # pnl is already net-net
+        else:
+            # Estimate transaction costs for non-scalping strategies
+            # Brokerage: ~₹40/trade, STT: ~0.05% on sell
+            fees = 80 + (entry_price * lot_size * lots * 0.001)
+            pnl_after_fees = pnl - fees
         
         # Update daily stats
         self.daily_stats['trades'] += 1
