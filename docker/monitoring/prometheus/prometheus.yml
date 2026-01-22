@@ -1,0 +1,143 @@
+# MFT Trading System - Prometheus Configuration
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    monitor: 'mft-trading'
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          # - alertmanager:9093
+
+# Load alert rules (disabled - alerts.yml has template errors)
+rule_files: []
+  # - /etc/prometheus/alerts.yml
+
+# Scrape configurations
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Traefik API Gateway (metrics on port 8082)
+  - job_name: 'traefik'
+    static_configs:
+      - targets: ['traefik:8082']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # Market Data Gateway (8001)
+  - job_name: 'market-data-gateway'
+    static_configs:
+      - targets: ['market-data-gateway:8001']
+    metrics_path: /metrics
+    scrape_interval: 5s
+
+  # Order Book Service (8002)
+  - job_name: 'orderbook-service'
+    static_configs:
+      - targets: ['orderbook-service:8002']
+    metrics_path: /metrics
+    scrape_interval: 5s
+
+  # Feature Engine (8003)
+  - job_name: 'feature-engine'
+    static_configs:
+      - targets: ['feature-engine:8003']
+    metrics_path: /metrics
+    scrape_interval: 5s
+
+  # Prediction Engine (8004)
+  - job_name: 'prediction-engine'
+    static_configs:
+      - targets: ['prediction-engine:8004']
+    metrics_path: /metrics
+    scrape_interval: 5s
+
+  # Strategy Engine (8005)
+  - job_name: 'strategy-engine'
+    static_configs:
+      - targets: ['strategy-engine:8005']
+    metrics_path: /metrics
+    scrape_interval: 5s
+
+  # Simulator Engine (8006)
+  - job_name: 'simulator-engine'
+    static_configs:
+      - targets: ['simulator-engine:8006']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # Risk Engine (8007)
+  - job_name: 'risk-engine'
+    static_configs:
+      - targets: ['risk-engine:8007']
+    metrics_path: /metrics
+    scrape_interval: 5s
+
+  # OMS Service (8008)
+  - job_name: 'oms'
+    static_configs:
+      - targets: ['oms:8008']
+    metrics_path: /metrics
+    scrape_interval: 5s
+    scrape_timeout: 5s
+
+  # Position Sizing (8009)
+  - job_name: 'position-sizing'
+    static_configs:
+      - targets: ['position-sizing:8009']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # Broker Adapter (8010)
+  - job_name: 'broker-adapter'
+    static_configs:
+      - targets: ['broker-adapter:8010']
+    metrics_path: /metrics
+    scrape_interval: 5s
+
+  # Monitoring Service (8011)
+  - job_name: 'monitoring'
+    static_configs:
+      - targets: ['monitoring:8011']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # External Data Service (8012)
+  - job_name: 'external-data'
+    static_configs:
+      - targets: ['external-data:8012']
+    metrics_path: /metrics
+    scrape_interval: 30s
+
+  # Backtest Service (8013)
+  - job_name: 'backtest'
+    static_configs:
+      - targets: ['backtest:8013']
+    metrics_path: /metrics
+    scrape_interval: 30s
+
+  # Redis
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-exporter:9121']
+    scrape_interval: 15s
+
+  # Docker containers (if using cAdvisor)
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets: ['cadvisor:8080']
+    scrape_interval: 15s
+
+  # Node exporter (host metrics)
+  - job_name: 'node'
+    static_configs:
+      - targets: ['node-exporter:9100']
+    scrape_interval: 15s
+

@@ -6,6 +6,8 @@ MFT Trading System - Directional Spread Strategies
 - Bear Put Spread: Bearish debit spread
 - Jade Lizard: Skewed credit (bullish bias)
 - Ratio Spread: Directional with extra premium
+
+Updated to match strategy_engine interface: check_entry(features, prediction)
 """
 
 from datetime import datetime, date
@@ -26,10 +28,29 @@ class BullCallSpreadStrategy(BaseStrategy):
     Target: 50% of max profit
     """
     
-    def check_entry(self, timestamp: datetime, features: Dict,
-                   spot: float, vix: float, expiry: date) -> Optional[TradeSetup]:
+    def check_entry(self, features: Dict, prediction: Dict) -> Optional[TradeSetup]:
+        """Check entry - compatible with strategy engine interface"""
+        timestamp = datetime.now()
+        
         if not self.can_trade(timestamp):
             return None
+        
+        # Extract data from features
+        spot = features.get('spot_price', features.get('last_price', 0))
+        vix = features.get('vix_level', 15.0)
+        
+        if spot == 0:
+            return None
+        
+        # Get expiry
+        expiry_str = features.get('expiry', None)
+        if expiry_str:
+            try:
+                expiry = datetime.strptime(str(expiry_str), '%y%m%d').date() if isinstance(expiry_str, (int, str)) else expiry_str
+            except:
+                expiry = date.today()
+        else:
+            expiry = date.today()
         
         mom_5 = features.get('momentum_5', 0)
         rsi = features.get('rsi', 50)
@@ -74,10 +95,29 @@ class BearPutSpreadStrategy(BaseStrategy):
     Entry: Strong bearish momentum, RSI < 45, VIX 10-25
     """
     
-    def check_entry(self, timestamp: datetime, features: Dict,
-                   spot: float, vix: float, expiry: date) -> Optional[TradeSetup]:
+    def check_entry(self, features: Dict, prediction: Dict) -> Optional[TradeSetup]:
+        """Check entry - compatible with strategy engine interface"""
+        timestamp = datetime.now()
+        
         if not self.can_trade(timestamp):
             return None
+        
+        # Extract data from features
+        spot = features.get('spot_price', features.get('last_price', 0))
+        vix = features.get('vix_level', 15.0)
+        
+        if spot == 0:
+            return None
+        
+        # Get expiry
+        expiry_str = features.get('expiry', None)
+        if expiry_str:
+            try:
+                expiry = datetime.strptime(str(expiry_str), '%y%m%d').date() if isinstance(expiry_str, (int, str)) else expiry_str
+            except:
+                expiry = date.today()
+        else:
+            expiry = date.today()
         
         mom_5 = features.get('momentum_5', 0)
         rsi = features.get('rsi', 50)
@@ -121,10 +161,29 @@ class JadeLizardStrategy(BaseStrategy):
     Entry: Slight bullish bias, RSI > 45, VIX 14-22
     """
     
-    def check_entry(self, timestamp: datetime, features: Dict,
-                   spot: float, vix: float, expiry: date) -> Optional[TradeSetup]:
+    def check_entry(self, features: Dict, prediction: Dict) -> Optional[TradeSetup]:
+        """Check entry - compatible with strategy engine interface"""
+        timestamp = datetime.now()
+        
         if not self.can_trade(timestamp):
             return None
+        
+        # Extract data from features
+        spot = features.get('spot_price', features.get('last_price', 0))
+        vix = features.get('vix_level', 15.0)
+        
+        if spot == 0:
+            return None
+        
+        # Get expiry
+        expiry_str = features.get('expiry', None)
+        if expiry_str:
+            try:
+                expiry = datetime.strptime(str(expiry_str), '%y%m%d').date() if isinstance(expiry_str, (int, str)) else expiry_str
+            except:
+                expiry = date.today()
+        else:
+            expiry = date.today()
         
         mom_5 = features.get('momentum_5', 0)
         rsi = features.get('rsi', 50)
@@ -173,10 +232,29 @@ class RatioSpreadStrategy(BaseStrategy):
     Entry: Moderate directional conviction, VIX 14-20
     """
     
-    def check_entry(self, timestamp: datetime, features: Dict,
-                   spot: float, vix: float, expiry: date) -> Optional[TradeSetup]:
+    def check_entry(self, features: Dict, prediction: Dict) -> Optional[TradeSetup]:
+        """Check entry - compatible with strategy engine interface"""
+        timestamp = datetime.now()
+        
         if not self.can_trade(timestamp):
             return None
+        
+        # Extract data from features
+        spot = features.get('spot_price', features.get('last_price', 0))
+        vix = features.get('vix_level', 15.0)
+        
+        if spot == 0:
+            return None
+        
+        # Get expiry
+        expiry_str = features.get('expiry', None)
+        if expiry_str:
+            try:
+                expiry = datetime.strptime(str(expiry_str), '%y%m%d').date() if isinstance(expiry_str, (int, str)) else expiry_str
+            except:
+                expiry = date.today()
+        else:
+            expiry = date.today()
         
         mom_5 = features.get('momentum_5', 0)
         rsi = features.get('rsi', 50)

@@ -513,14 +513,33 @@ class KiteWebSocketSource:
 # =============================================================================
 
 class SimulationDataSource:
+    """
+    Simulated market data for testing when Kite WebSocket is unavailable.
+    Prices are based on Jan 2026 approximate market levels.
+    """
+    # Current market approximate prices (Jan 2026)
+    NIFTY_BASE = 23500
+    BANKNIFTY_BASE = 49000
+    
     INSTRUMENTS = {
-        256265: {'name': 'NIFTY 50', 'price': 25700, 'vol': 0.01},
-        260105: {'name': 'NIFTY BANK', 'price': 54500, 'vol': 0.015},
-        12345001: {'name': 'NIFTY25700CE', 'price': 150, 'vol': 0.05},
-        12345002: {'name': 'NIFTY25700PE', 'price': 120, 'vol': 0.05},
-        12345003: {'name': 'NIFTY25800CE', 'price': 100, 'vol': 0.06},
-        12345004: {'name': 'NIFTY25600PE', 'price': 80, 'vol': 0.06},
-        12345005: {'name': 'NIFTY25900CE', 'price': 60, 'vol': 0.07},
+        # Index tokens
+        256265: {'name': 'NIFTY 50', 'price': 23500, 'vol': 0.003},      # Lower vol for index
+        260105: {'name': 'NIFTY BANK', 'price': 49000, 'vol': 0.004},    # Bank more volatile
+        264969: {'name': 'INDIA VIX', 'price': 14.5, 'vol': 0.05},       # VIX
+        
+        # NIFTY ATM Options (strike 23500)
+        11101: {'name': 'NIFTY23500CE', 'price': 150, 'vol': 0.08, 'index': 256265, 'strike': 23500, 'type': 'CE'},
+        11102: {'name': 'NIFTY23500PE', 'price': 145, 'vol': 0.08, 'index': 256265, 'strike': 23500, 'type': 'PE'},
+        11103: {'name': 'NIFTY23550CE', 'price': 120, 'vol': 0.09, 'index': 256265, 'strike': 23550, 'type': 'CE'},
+        11104: {'name': 'NIFTY23450PE', 'price': 115, 'vol': 0.09, 'index': 256265, 'strike': 23450, 'type': 'PE'},
+        11105: {'name': 'NIFTY23600CE', 'price': 95, 'vol': 0.10, 'index': 256265, 'strike': 23600, 'type': 'CE'},
+        11106: {'name': 'NIFTY23400PE', 'price': 90, 'vol': 0.10, 'index': 256265, 'strike': 23400, 'type': 'PE'},
+        
+        # BANKNIFTY ATM Options (strike 49000)
+        12101: {'name': 'BANKNIFTY49000CE', 'price': 200, 'vol': 0.10, 'index': 260105, 'strike': 49000, 'type': 'CE'},
+        12102: {'name': 'BANKNIFTY49000PE', 'price': 195, 'vol': 0.10, 'index': 260105, 'strike': 49000, 'type': 'PE'},
+        12103: {'name': 'BANKNIFTY49100CE', 'price': 160, 'vol': 0.11, 'index': 260105, 'strike': 49100, 'type': 'CE'},
+        12104: {'name': 'BANKNIFTY48900PE', 'price': 155, 'vol': 0.11, 'index': 260105, 'strike': 48900, 'type': 'PE'},
     }
     
     def __init__(self, publisher: RedisPublisher):
@@ -530,14 +549,16 @@ class SimulationDataSource:
         self.tps = 0
         self._tps_counter = 0
         self._last_tps = time.time()
+        self._chain_update_counter = 0
         self.prices = {t: i['price'] for t, i in self.INSTRUMENTS.items()}
         self.subscriptions: set = set()
     
     def start(self, instruments: List[int] = None):
-        self.subscriptions = set(instruments) if instruments else set(self.INSTRUMENTS.keys())
+        # Subscribe to all instruments including options
+        self.subscriptions = set(self.INSTRUMENTS.keys())
         self.running = True
         threading.Thread(target=self._run, daemon=True).start()
-        log_info(f"Simulation started with {len(self.subscriptions)} instruments")
+        log_info(f"Simulation started with {len(self.subscriptions)} instruments (indices + options)")
         return True
     
     def stop(self):
@@ -551,11 +572,12 @@ class SimulationDataSource:
     
     def _run(self):
         while self.running:
-            for token in list(self.subscriptions):
-                info = self.INSTRUMENTS.get(token, {'vol': 0.03})
+            # Update index prices with small random walk
+            for token in [256265, 260105, 264969]:  # NIFTY, BANKNIFTY, VIX
+                info = self.INSTRUMENTS.get(token, {'vol': 0.003})
                 price = self.prices.get(token, 100.0)
-                change = price * info.get('vol', 0.03) * (random.random() - 0.5) * 0.1
-                price = max(price * 0.9, min(price * 1.1, price + change))
+                change = price * info.get('vol', 0.003) * (random.random() - 0.5) * 0.1
+                price = max(price * 0.99, min(price * 1.01, price + change))
                 self.prices[token] = price
                 
                 self.publisher.queue_tick({
@@ -571,12 +593,128 @@ class SimulationDataSource:
                 self.tick_count += 1
                 self._tps_counter += 1
             
+            # Update option prices (correlated with index)
+            nifty_price = self.prices.get(256265, 23500)
+            banknifty_price = self.prices.get(260105, 49000)
+            
+            for token, info in self.INSTRUMENTS.items():
+                if 'strike' in info:  # It's an option
+                    idx_token = info.get('index')
+                    strike = info.get('strike')
+                    opt_type = info.get('type')
+                    idx_price = self.prices.get(idx_token, 23500)
+                    
+                    # Simple option price model: intrinsic + time value
+                    if opt_type == 'CE':
+                        intrinsic = max(0, idx_price - strike)
+                    else:
+                        intrinsic = max(0, strike - idx_price)
+                    
+                    time_value = info['price'] * 0.5  # Base time value
+                    vol_component = info['vol'] * (random.random() - 0.5) * 10
+                    
+                    price = intrinsic + time_value + vol_component
+                    price = max(5, price)  # Minimum 5 Rs
+                    self.prices[token] = round(price, 2)
+                    
+                    self.publisher.queue_tick({
+                        'instrument_token': token,
+                        'last_price': round(price, 2),
+                        'volume': random.randint(100, 5000) * 75,
+                        'oi': random.randint(50000, 2000000),
+                        'best_bid': round(price - 0.5, 2),
+                        'best_ask': round(price + 0.5, 2),
+                        'total_buy_quantity': random.randint(5000, 100000),
+                        'total_sell_quantity': random.randint(5000, 100000)
+                    })
+                    self.tick_count += 1
+                    self._tps_counter += 1
+            
+            # Update option chains in Redis every 10 cycles
+            self._chain_update_counter += 1
+            if self._chain_update_counter >= 10:
+                self._update_option_chains()
+                self._chain_update_counter = 0
+            
             now = time.time()
             if now - self._last_tps >= 1.0:
                 self.tps = self._tps_counter
                 self._tps_counter = 0
                 self._last_tps = now
             time.sleep(0.005)
+    
+    def _update_option_chains(self):
+        """Publish option chain data to Redis for strategy engine"""
+        try:
+            nifty_spot = self.prices.get(256265, 23500)
+            nifty_atm = round(nifty_spot / 50) * 50
+            
+            nifty_chain = {
+                'symbol': 'NIFTY',
+                'spot_price': round(nifty_spot, 2),
+                'atm_strike': int(nifty_atm),
+                'strikes': {}
+            }
+            
+            # Build strike data from option prices (use string keys for JSON)
+            for token, info in self.INSTRUMENTS.items():
+                if 'strike' in info and info.get('index') == 256265:
+                    strike = str(info['strike'])  # String key for JSON
+                    opt_type = info['type']
+                    price = self.prices.get(token, 100)
+                    
+                    if strike not in nifty_chain['strikes']:
+                        nifty_chain['strikes'][strike] = {}
+                    
+                    if opt_type == 'CE':
+                        nifty_chain['strikes'][strike]['ce_price'] = round(price, 2)
+                        nifty_chain['strikes'][strike]['ce_token'] = token
+                    else:
+                        nifty_chain['strikes'][strike]['pe_price'] = round(price, 2)
+                        nifty_chain['strikes'][strike]['pe_token'] = token
+            
+            # Store in Redis
+            self.publisher.redis.setex(
+                'mft:optionchain:NIFTY',
+                60,  # 60 second expiry
+                json_dumps(nifty_chain)
+            )
+            
+            # Same for BANKNIFTY
+            banknifty_spot = self.prices.get(260105, 49000)
+            banknifty_atm = round(banknifty_spot / 100) * 100
+            
+            banknifty_chain = {
+                'symbol': 'BANKNIFTY',
+                'spot_price': round(banknifty_spot, 2),
+                'atm_strike': int(banknifty_atm),
+                'strikes': {}
+            }
+            
+            for token, info in self.INSTRUMENTS.items():
+                if 'strike' in info and info.get('index') == 260105:
+                    strike = str(info['strike'])  # String key for JSON
+                    opt_type = info['type']
+                    price = self.prices.get(token, 100)
+                    
+                    if strike not in banknifty_chain['strikes']:
+                        banknifty_chain['strikes'][strike] = {}
+                    
+                    if opt_type == 'CE':
+                        banknifty_chain['strikes'][strike]['ce_price'] = round(price, 2)
+                        banknifty_chain['strikes'][strike]['ce_token'] = token
+                    else:
+                        banknifty_chain['strikes'][strike]['pe_price'] = round(price, 2)
+                        banknifty_chain['strikes'][strike]['pe_token'] = token
+            
+            self.publisher.redis.setex(
+                'mft:optionchain:BANKNIFTY',
+                60,
+                json_dumps(banknifty_chain)
+            )
+            
+        except Exception as e:
+            log_error(f"Failed to update option chains: {e}")
     
     def get_stats(self) -> Dict:
         return {
@@ -586,6 +724,8 @@ class SimulationDataSource:
             'subscription_count': len(self.subscriptions),
             'tick_count': int(self.tick_count),
             'ticks_per_second': int(self.tps),
+            'nifty_price': round(self.prices.get(256265, 0), 2),
+            'banknifty_price': round(self.prices.get(260105, 0), 2),
             'latency': tick_latency.get_stats()
         }
 

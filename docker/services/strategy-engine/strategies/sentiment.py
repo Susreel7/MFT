@@ -3,6 +3,8 @@ MFT Trading System - Sentiment-Based Strategies
 ===============================================
 
 - PCR Extreme: Put-Call Ratio based contrarian
+
+Updated to match strategy_engine interface: check_entry(features, prediction)
 """
 
 from datetime import datetime, date
@@ -24,10 +26,29 @@ class PCRExtremeStrategy(BaseStrategy):
     Fade the crowd at extremes
     """
     
-    def check_entry(self, timestamp: datetime, features: Dict,
-                   spot: float, vix: float, expiry: date) -> Optional[TradeSetup]:
+    def check_entry(self, features: Dict, prediction: Dict) -> Optional[TradeSetup]:
+        """Check entry - compatible with strategy engine interface"""
+        timestamp = datetime.now()
+        
         if not self.can_trade(timestamp):
             return None
+        
+        # Extract data from features
+        spot = features.get('spot_price', features.get('last_price', 0))
+        vix = features.get('vix_level', 15.0)
+        
+        if spot == 0:
+            return None
+        
+        # Get expiry
+        expiry_str = features.get('expiry', None)
+        if expiry_str:
+            try:
+                expiry = datetime.strptime(str(expiry_str), '%y%m%d').date() if isinstance(expiry_str, (int, str)) else expiry_str
+            except:
+                expiry = date.today()
+        else:
+            expiry = date.today()
         
         pcr = features.get('pcr_oi', 1.0)
         

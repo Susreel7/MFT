@@ -1,0 +1,9 @@
+# MFT Integration Tests - Requirements
+pytest>=7.4.0
+pytest-html>=4.1.0
+pytest-timeout>=2.2.0
+pytest-xdist>=3.5.0
+requests>=2.31.0
+redis>=5.0.0
+psycopg2-binary>=2.9.9
+

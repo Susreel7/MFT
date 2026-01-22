@@ -38,18 +38,24 @@
 │    │                                           CORE SERVICES LAYER                                            │  │
 │    │                                                                                                          │  │
 │    │  ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐       │  │
-│    │  │  Market     │ │  Order      │ │  Feature    │ │ Prediction  │ │  Strategy   │ │    OMS      │       │  │
-│    │  │  Data       │ │  Book       │ │  Engine     │ │  Engine     │ │  Engine     │ │  Service    │       │  │
+│    │  │  Market     │ │  Order      │ │  Feature    │ │ Prediction  │ │  Strategy   │ │  Simulator  │       │  │
+│    │  │  Data       │ │  Book       │ │  Engine     │ │  Engine     │ │  Engine     │ │  Engine     │       │  │
 │    │  │  Gateway    │ │  Service    │ │  Service    │ │  Service    │ │  Service    │ │             │       │  │
 │    │  │  :8001      │ │  :8002      │ │  :8003      │ │  :8004      │ │  :8005      │ │  :8006      │       │  │
 │    │  └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘       │  │
 │    │                                                                                                          │  │
 │    │  ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐       │  │
-│    │  │   Risk      │ │  Position   │ │  External   │ │  Broker     │ │  Monitoring │ │  Backtest   │       │  │
-│    │  │  Engine     │ │  Sizing     │ │  Data       │ │  Adapter    │ │  Service    │ │  Service    │       │  │
-│    │  │  Service    │ │  Service    │ │  Client     │ │  (Zerodha)  │ │             │ │             │       │  │
+│    │  │   Risk      │ │    OMS      │ │  Position   │ │  Broker     │ │  Monitoring │ │  External   │       │  │
+│    │  │  Engine     │ │  Service    │ │  Sizing     │ │  Adapter    │ │  Service    │ │  Data       │       │  │
+│    │  │  Service    │ │             │ │  Service    │ │  (Zerodha)  │ │             │ │  Client     │       │  │
 │    │  │  :8007      │ │  :8008      │ │  :8009      │ │  :8010      │ │  :8011      │ │  :8012      │       │  │
 │    │  └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘       │  │
+│    │                                                                                                          │  │
+│    │  ┌─────────────┐                                                                                        │  │
+│    │  │  Backtest   │                                                                                        │  │
+│    │  │  Service    │                                                                                        │  │
+│    │  │  :8013      │                                                                                        │  │
+│    │  └─────────────┘                                                                                        │  │
 │    │                                                                                                          │  │
 │    └─────────────────────────────────────────────────────────────────────────────────────────────────────────┘  │
 │                                                                                                                  │
@@ -312,18 +318,19 @@
 
 | Service | Language | Port | Memory | CPU | Replicas |
 |---------|----------|------|--------|-----|----------|
-| market-data-gateway | C++20 | 8001 | 512MB | 1 | 1 |
-| orderbook-service | C++20 | 8002 | 1GB | 2 | 1 |
-| feature-engine | C++20 | 8003 | 1GB | 2 | 1 |
-| prediction-engine | C++20 + ONNX | 8004 | 2GB | 2 | 1 |
-| strategy-engine | C++20 | 8005 | 512MB | 1 | 1 |
-| oms-service | C++20 | 8006 | 512MB | 1 | 1 |
-| risk-engine | C++20 | 8007 | 512MB | 1 | 1 |
-| position-sizing | C++20 | 8008 | 256MB | 0.5 | 1 |
-| external-data-client | Python 3.11 | 8009 | 512MB | 0.5 | 1 |
+| market-data-gateway | Python 3.11 | 8001 | 1GB | 2 | 1 |
+| orderbook-service | Python 3.11 | 8002 | 512MB | 1 | 1 |
+| feature-engine | Python 3.11 | 8003 | 1GB | 2 | 1 |
+| prediction-engine | Python 3.11 | 8004 | 1GB | 2 | 1 |
+| strategy-engine | Python 3.11 | 8005 | 512MB | 1 | 1 |
+| simulator-engine | Python 3.11 | 8006 | 2GB | 2 | 1 |
+| risk-engine | Python 3.11 | 8007 | 512MB | 1 | 1 |
+| oms-service | C++20 | 8008 | 512MB | 1 | 1 |
+| position-sizing | C++20 | 8009 | 256MB | 0.5 | 1 |
 | broker-adapter | C++20 | 8010 | 256MB | 0.5 | 1 |
-| monitoring-service | Python 3.11 | 8011 | 512MB | 0.5 | 1 |
-| backtest-service | Python 3.11 | 8012 | 2GB | 2 | 1 |
+| monitoring-service | Python 3.11 | 8011 | 256MB | 0.5 | 1 |
+| external-data-client | Python 3.11 | 8012 | 256MB | 0.5 | 1 |
+| backtest-service | Python 3.11 | 8013 | 2GB | 2 | 1 |
 
 ### 3.3 Service API Endpoints
 
@@ -372,13 +379,23 @@ POST /strategies/{id}/enable    - Enable strategy
 POST /strategies/{id}/disable   - Disable strategy
 ```
 
-#### OMS Service (8006)
+#### Simulator Engine (8006)
+```
+GET  /health              - Health check
+POST /simulate            - Run simulation
+GET  /status              - Simulation status
+GET  /results             - Get results
+```
+
+#### OMS Service (8008)
 ```
 GET    /health            - Health check
 POST   /orders            - Place new order
 GET    /orders/{id}       - Get order status
 DELETE /orders/{id}       - Cancel order
 GET    /orders/active     - List active orders
+POST   /spreads           - Place spread order
+GET    /audit/{order_id}  - Get order audit trail
 ```
 
 #### Risk Engine (8007)
@@ -390,11 +407,12 @@ POST /killswitch/activate - Activate kill switch
 GET  /killswitch/status   - Get kill switch status
 ```
 
-#### Position Sizing (8008)
+#### Position Sizing (8009)
 ```
 GET  /health              - Health check
 POST /calculate           - Calculate position size
 GET  /margin/{instrument} - Get margin requirement
+GET  /params              - Get sizing parameters
 ```
 
 #### Broker Adapter (8010)
@@ -405,6 +423,45 @@ POST /orders/modify       - Modify order
 POST /orders/cancel       - Cancel order
 GET  /positions           - Get positions
 GET  /margins             - Get margins
+POST /auth/login          - Initiate login flow
+GET  /auth/status         - Get auth status
+```
+
+#### Monitoring Service (8011)
+```
+GET  /health              - Health check
+GET  /metrics             - Prometheus metrics
+POST /alerts              - Receive alert
+GET  /alerts/history      - Get alert history
+POST /telegram/send       - Send Telegram message
+```
+
+#### External Data Client (8012)
+```
+GET  /health              - Health check
+GET  /metrics             - Prometheus metrics
+GET  /fii-dii             - Get FII/DII data
+GET  /calendar            - Get economic calendar
+GET  /option-chain/{sym}  - Get option chain
+GET  /market-status       - Get market status
+GET  /expiry/weekly       - Get weekly expiry dates
+GET  /holidays            - Get NSE holidays
+GET  /pcr/{symbol}        - Get Put/Call ratio
+GET  /max-pain/{symbol}   - Get max pain strike
+```
+
+#### Backtest Service (8013)
+```
+GET  /health              - Health check
+GET  /metrics             - Prometheus metrics
+POST /backtest/run        - Start backtest
+GET  /backtest/{id}/status - Get backtest status
+GET  /backtest/{id}/results - Get backtest results
+GET  /backtest/list       - List all backtests
+DELETE /backtest/{id}     - Delete backtest job
+GET  /paper/portfolio     - Paper trading portfolio
+GET  /paper/trades        - Paper trading trades
+GET  /paper/pnl           - Paper trading P&L
 ```
 
 ---

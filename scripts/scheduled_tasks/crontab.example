@@ -1,0 +1,145 @@
+# =============================================================================
+# MFT Trading System - Crontab Configuration (Linux/macOS)
+# =============================================================================
+#
+# This file contains cron job configurations for data collection tasks.
+#
+# SETUP INSTRUCTIONS:
+# 1. Copy this file and customize paths
+# 2. Install crontab: crontab /path/to/crontab.example
+# 3. Or append to existing: crontab -e
+#
+# CRON FORMAT:
+# ┌──────── minute (0 - 59)
+# │ ┌────── hour (0 - 23)
+# │ │ ┌──── day of month (1 - 31)
+# │ │ │ ┌── month (1 - 12)
+# │ │ │ │ ┌ day of week (0 - 6) (Sunday = 0)
+# │ │ │ │ │
+# * * * * * command
+#
+# VARIABLES (customize these)
+# =============================================================================
+
+# Project and Python paths - CUSTOMIZE THESE
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+MFT_HOME=/home/user/MFT
+PYTHON=/home/user/MFT/venv/bin/python
+LOG_DIR=/home/user/MFT/logs
+
+# Redirect stderr to stdout for logging
+# Use: command >> $LOG_DIR/task.log 2>&1
+
+# =============================================================================
+# Task 1: Market Data Collection (Mon-Fri, 9:00 AM - 3:30 PM IST)
+# =============================================================================
+# Starts at 9:00 AM on trading days, runs for ~6.5 hours
+# Note: Indian market hours are 9:15 AM - 3:30 PM IST
+#
+# If server is in UTC, adjust time accordingly:
+# IST = UTC + 5:30
+# 9:00 AM IST = 3:30 AM UTC
+
+# Continuous collection during market hours (runs ~6.5 hours)
+0 9 * * 1-5 cd $MFT_HOME && $PYTHON scripts/data_collector.py --continuous --duration 390 >> $LOG_DIR/data_collection.log 2>&1
+
+# Alternative: Run every minute during market hours (if continuous mode fails)
+# */1 9-15 * * 1-5 cd $MFT_HOME && $PYTHON scripts/data_collector.py >> $LOG_DIR/data_collection.log 2>&1
+
+
+# =============================================================================
+# Task 2: Data Validation (Mon-Fri, 4:30 PM IST / 11:00 AM UTC)
+# =============================================================================
+# Runs after market close to validate day's data
+
+30 16 * * 1-5 cd $MFT_HOME && $PYTHON scripts/validate_data.py --report ./reports/validation/ >> $LOG_DIR/validation.log 2>&1
+
+
+# =============================================================================
+# Task 3: Daily Summary Report (Mon-Fri, 4:00 PM IST)
+# =============================================================================
+# Generates daily data summary
+
+0 16 * * 1-5 cd $MFT_HOME && $PYTHON scripts/export_data.py --summary --output ./reports/daily/ >> $LOG_DIR/daily_summary.log 2>&1
+
+
+# =============================================================================
+# Task 4: Weekly Data Export (Saturday 2:00 AM IST)
+# =============================================================================
+# Exports week's data to Parquet format for offline analysis
+
+0 2 * * 6 cd $MFT_HOME && $PYTHON scripts/export_data.py --format parquet --output ./exports/weekly/ --data-type both --compress >> $LOG_DIR/weekly_export.log 2>&1
+
+
+# =============================================================================
+# Task 5: Monthly Data Archive (1st of month, 3:00 AM)
+# =============================================================================
+# Archives previous month's data
+
+0 3 1 * * cd $MFT_HOME && $PYTHON scripts/export_data.py --format parquet --output ./archives/monthly/ --compress --start $(date -d "last month" +\%Y-\%m-01) --end $(date -d "yesterday" +\%Y-\%m-\%d) >> $LOG_DIR/monthly_archive.log 2>&1
+
+
+# =============================================================================
+# Task 6: Log Rotation (Daily 1:00 AM)
+# =============================================================================
+# Compress old logs and clean up
+
+0 1 * * * find $LOG_DIR -name "*.log" -mtime +7 -exec gzip {} \; 2>/dev/null
+0 1 * * * find $LOG_DIR -name "*.log.gz" -mtime +30 -delete 2>/dev/null
+
+
+# =============================================================================
+# Task 7: Health Check (Every 5 minutes during market hours)
+# =============================================================================
+# Quick health check of data collection
+
+*/5 9-16 * * 1-5 cd $MFT_HOME && $PYTHON -c "import requests; r=requests.get('http://localhost:8001/health'); exit(0 if r.ok else 1)" >> $LOG_DIR/health_check.log 2>&1
+
+
+# =============================================================================
+# Task 8: Database Maintenance (Sunday 4:00 AM)
+# =============================================================================
+# TimescaleDB maintenance and cleanup
+
+0 4 * * 0 cd $MFT_HOME && $PYTHON -c "
+import psycopg2
+conn = psycopg2.connect(host='localhost', port=5434, database='mft_timeseries', user='mft_admin', password='your_password')
+cur = conn.cursor()
+cur.execute('VACUUM ANALYZE market_ticks;')
+cur.execute('VACUUM ANALYZE market_ohlc;')
+cur.execute(\"SELECT drop_chunks('market_ticks', older_than => INTERVAL '90 days');\")
+conn.commit()
+conn.close()
+print('Maintenance complete')
+" >> $LOG_DIR/db_maintenance.log 2>&1
+
+
+# =============================================================================
+# EMAIL NOTIFICATIONS (Optional)
+# =============================================================================
+# Set MAILTO to receive cron output via email
+# MAILTO=your_email@example.com
+
+# Or send alerts only on errors:
+# 30 16 * * 1-5 cd $MFT_HOME && $PYTHON scripts/validate_data.py || echo "Validation failed" | mail -s "MFT Alert" $MAILTO
+
+
+# =============================================================================
+# NOTES
+# =============================================================================
+# 
+# 1. All times are in server's local timezone unless specified
+# 2. For IST (Indian Standard Time), adjust if server is in different timezone
+# 3. Use `date` command to check server time: date +'%Z %H:%M'
+# 4. Check cron logs: grep CRON /var/log/syslog (Ubuntu) or /var/log/cron (CentOS)
+# 5. Test commands manually before adding to crontab
+#
+# COMMON ISSUES:
+# - PATH not set: Add full paths to Python and scripts
+# - Permission denied: Ensure execute permission on scripts
+# - Script not found: Use absolute paths
+# - Wrong timezone: Check server timezone with `timedatectl`
+#
+# =============================================================================
+

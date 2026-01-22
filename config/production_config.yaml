@@ -1,0 +1,305 @@
+# =============================================================================
+# MFT Trading System - Production Configuration
+# =============================================================================
+# 
+# This file contains production-specific settings.
+# 
+# IMPORTANT:
+# - Review ALL settings before going live
+# - Test in paper mode first
+# - Keep credentials in credentials.yaml (separate file)
+# - This file can be committed to version control (no secrets)
+#
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Environment Settings
+# -----------------------------------------------------------------------------
+environment: "production"
+execution_mode: "live"           # Change to "paper" for paper trading
+
+# Log level for production
+log_level: "INFO"                # DEBUG | INFO | WARNING | ERROR
+
+# -----------------------------------------------------------------------------
+# Trading Parameters (Production)
+# -----------------------------------------------------------------------------
+trading:
+  # Capital configuration
+  capital:
+    total_capital: 200000        # ₹2 Lakhs - adjust to your capital
+    deployed_capital: 200000     # Capital available for trading
+    reserve_capital: 0           # Emergency reserve
+  
+  # Position limits (conservative for production)
+  position_limits:
+    max_open_positions: 1        # Only 1 position at a time
+    max_trades_per_day: 3        # Maximum trades per day
+    pyramiding_allowed: false    # Never pyramid
+    averaging_down_allowed: false # Never average down
+  
+  # Trading hours (IST)
+  trading_hours:
+    market_open: "09:15"
+    trading_start: "09:25"       # Skip opening volatility
+    new_entry_stop: "14:45"      # No new trades after this
+    force_exit: "15:15"          # Force close all positions
+    market_close: "15:30"
+
+# -----------------------------------------------------------------------------
+# Risk Parameters (Production - Conservative)
+# -----------------------------------------------------------------------------
+risk:
+  # Per-trade risk
+  max_risk_per_trade: 0.003      # 0.3% of capital per trade (₹600 on ₹2L)
+  
+  # Daily limits
+  max_daily_loss: 0.015          # 1.5% daily loss limit (₹3,000 on ₹2L)
+  
+  # Margin utilization
+  max_margin_usage: 0.40         # Use max 40% of available margin
+  
+  # Consecutive loss handling
+  consecutive_loss_threshold: 3   # Pause after 3 consecutive losses
+  consecutive_loss_pause_minutes: 30
+  consecutive_loss_size_reduction: 0.50  # Reduce size by 50%
+
+# -----------------------------------------------------------------------------
+# Kill Switches (Production - All Enabled)
+# -----------------------------------------------------------------------------
+kill_switches:
+  daily_loss_limit:
+    enabled: true
+    threshold: 0.015             # 1.5% of capital
+    action: "flatten_and_disable"
+  
+  consecutive_loss:
+    enabled: true
+    threshold: 3
+    action: "pause_and_reduce"
+    pause_duration_minutes: 30
+  
+  iv_spike:
+    enabled: true
+    threshold_percent: 0.20      # 20% IV change in 5 minutes
+    action: "no_new_trades"
+  
+  api_health:
+    enabled: true
+    latency_threshold_ms: 500
+    action: "no_new_trades"
+  
+  end_of_day:
+    enabled: true
+    trigger_time: "15:15"
+    action: "force_exit_all"
+  
+  emergency_stop:
+    enabled: true
+    requires_confirmation: false
+
+# -----------------------------------------------------------------------------
+# Greek Limits (Production)
+# -----------------------------------------------------------------------------
+greek_limits:
+  delta:
+    max_positive: 50
+    max_negative: -50
+    warning_threshold: 0.80
+  
+  gamma:
+    max_positive: 10
+    max_negative: -10
+    warning_threshold: 0.80
+  
+  vega:
+    max_positive: 100
+    max_negative: -100
+    warning_threshold: 0.80
+  
+  theta:
+    max_positive: 500
+    max_negative: -500
+
+# -----------------------------------------------------------------------------
+# Slippage Settings (Production - Conservative)
+# -----------------------------------------------------------------------------
+slippage:
+  max_slippage_percent: 0.10     # 10% max slippage
+  expected_slippage_percent: 0.05
+  abort_order_multiplier: 2.0    # Abort if slippage > 2x expected
+
+# -----------------------------------------------------------------------------
+# Order Settings (Production)
+# -----------------------------------------------------------------------------
+orders:
+  order_type: "LIMIT"            # Only limit orders
+  market_orders_allowed: false   # Never use market orders
+  
+  # Spread order execution
+  spread_entry_sequence: "hedge_first"
+  spread_exit_sequence: "main_first"
+  
+  # Timeouts
+  order_timeout_seconds: 30
+  leg_wait_timeout_ms: 5000
+  
+  # Retries
+  max_order_retries: 3
+  retry_delay_ms: 500
+
+# -----------------------------------------------------------------------------
+# Liquidity Requirements (Production - Strict)
+# -----------------------------------------------------------------------------
+liquidity:
+  max_bid_ask_spread_percent: 0.02  # Max 2% spread
+  min_volume_contracts: 50          # Minimum volume
+  max_order_size_percent: 0.10      # Order < 10% of visible liquidity
+  min_open_interest: 1000           # Minimum OI
+
+# -----------------------------------------------------------------------------
+# Strategies (Production)
+# -----------------------------------------------------------------------------
+strategies:
+  enabled:
+    - "momentum_breakout"        # Conservative directional
+  
+  disabled:
+    - "range_trading"            # Disable until validated
+    - "expiry_day"               # High risk on expiry
+  
+  # Strategy-specific settings
+  momentum_breakout:
+    min_confidence: 0.65         # Higher threshold for production
+    max_position_time_hours: 4
+  
+  range_trading:
+    min_confidence: 0.70
+    max_position_time_hours: 2
+
+# -----------------------------------------------------------------------------
+# Monitoring & Alerts (Production)
+# -----------------------------------------------------------------------------
+monitoring:
+  # Metrics publishing
+  publish_interval_seconds: 5
+  
+  # Latency thresholds
+  latency_warn_ms: 100
+  latency_critical_ms: 500
+  
+  # Health checks
+  health_check_interval_ms: 5000
+  health_check_timeout_ms: 3000
+
+alerts:
+  telegram:
+    enabled: true
+    alert_levels: ["HIGH", "CRITICAL"]
+    throttle_seconds: 60
+    send_on:
+      kill_switch_activated: true
+      daily_loss_warning: true
+      trade_rejection: true
+      position_closed: true
+      system_error: true
+      api_disconnect: true
+  
+  # Daily summary
+  daily_summary:
+    enabled: true
+    send_time: "16:00"           # After market close
+
+# -----------------------------------------------------------------------------
+# Backup & Recovery (Production)
+# -----------------------------------------------------------------------------
+backup:
+  # Database backups
+  database:
+    enabled: true
+    schedule: "0 4 * * *"        # Daily at 4 AM
+    retention_days: 30
+  
+  # State snapshots
+  state_snapshot:
+    enabled: true
+    interval_minutes: 15
+
+# -----------------------------------------------------------------------------
+# Service Resource Limits (Production)
+# -----------------------------------------------------------------------------
+resources:
+  # Critical services get more resources
+  risk_engine:
+    cpu_limit: "2"
+    memory_limit: "1G"
+  
+  strategy_engine:
+    cpu_limit: "1"
+    memory_limit: "512M"
+  
+  oms:
+    cpu_limit: "1"
+    memory_limit: "512M"
+  
+  # Data services
+  timescale_primary:
+    cpu_limit: "4"
+    memory_limit: "8G"
+  
+  redis_master:
+    cpu_limit: "2"
+    memory_limit: "2G"
+
+# -----------------------------------------------------------------------------
+# Security (Production)
+# -----------------------------------------------------------------------------
+security:
+  # API authentication required for protected endpoints
+  api_auth_required: true
+  
+  # Rate limiting (stricter in production)
+  rate_limits:
+    default_requests_per_minute: 60
+    trading_requests_per_second: 10
+    broker_requests_per_second: 3
+
+# -----------------------------------------------------------------------------
+# Recovery Procedures (Production)
+# -----------------------------------------------------------------------------
+recovery:
+  # After daily loss limit hit
+  daily_loss:
+    wait_period: "next_trading_day"
+    size_on_return: 0.50         # Start with 50% size
+    full_size_after_wins: 2
+  
+  # After consecutive losses
+  consecutive_loss:
+    wait_period_minutes: 30
+    size_on_return: 0.50
+    full_size_after_wins: 1
+  
+  # After API issues
+  api:
+    verify_connectivity: true
+    wait_period_seconds: 60
+
+# =============================================================================
+# PRODUCTION CHECKLIST
+# =============================================================================
+# Before going live, verify:
+# 
+# [ ] All passwords changed from defaults
+# [ ] Zerodha API credentials set in credentials.yaml
+# [ ] Telegram bot configured and tested
+# [ ] Kill switches tested in paper mode
+# [ ] Daily loss limit appropriate for capital
+# [ ] Position limits match trading plan
+# [ ] Backup procedures tested
+# [ ] Runbook reviewed by operator
+# [ ] Emergency contacts documented
+# [ ] paper mode tested for at least 1 week
+# 
+# =============================================================================
+

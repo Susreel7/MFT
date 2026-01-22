@@ -78,6 +78,7 @@ class BaseStrategy:
         self.enabled = True
         self.daily_trades = 0
         self.daily_pnl = 0.0
+        self.position = None  # Current position tracking
     
     def check_entry(self, timestamp: datetime, features: Dict, 
                    spot: float, vix: float, expiry: date) -> Optional[TradeSetup]:

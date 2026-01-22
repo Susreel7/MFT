@@ -12,7 +12,8 @@ RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 # Install dependencies with Numba for JIT compilation
-RUN pip install --no-cache-dir redis numpy orjson numba
+# Added kiteconnect and pyyaml for option chain fetching
+RUN pip install --no-cache-dir redis numpy orjson numba kiteconnect pyyaml
 
 # Copy single clean service file
 COPY feature_engine.py ./feature_engine.py

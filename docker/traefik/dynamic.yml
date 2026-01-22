@@ -1,0 +1,730 @@
+# =============================================================================
+# MFT Trading System - Traefik Dynamic Configuration
+# =============================================================================
+# This file defines dynamic routing rules, middlewares, and services.
+# Changes are hot-reloaded without restart.
+#
+# Services are auto-discovered via Docker labels, but this file provides:
+# - Middleware definitions (rate limiting, circuit breakers, auth)
+# - Custom routing rules
+# - Health check configurations
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# HTTP Configuration
+# -----------------------------------------------------------------------------
+http:
+
+  # ===========================================================================
+  # ROUTERS - Map requests to services
+  # ===========================================================================
+  routers:
+
+    # -------------------------------------------------------------------------
+    # API Gateway Dashboard
+    # -------------------------------------------------------------------------
+    traefik-dashboard:
+      rule: "Host(`traefik.mft.local`) || PathPrefix(`/dashboard`)"
+      entryPoints:
+        - dashboard
+      service: api@internal
+      middlewares:
+        - dashboard-auth
+        - security-headers
+
+    # -------------------------------------------------------------------------
+    # Market Data Gateway - Real-time market data
+    # -------------------------------------------------------------------------
+    market-data-gateway:
+      rule: "Host(`api.mft.local`) && PathPrefix(`/api/v1/market-data`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: market-data-gateway
+      middlewares:
+        - strip-api-prefix
+        - rate-limit-market-data
+        - circuit-breaker-default
+        - retry-default
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # Order Book Service - L2 order books
+    # -------------------------------------------------------------------------
+    orderbook-service:
+      rule: "Host(`api.mft.local`) && PathPrefix(`/api/v1/orderbook`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: orderbook-service
+      middlewares:
+        - strip-api-prefix
+        - rate-limit-default
+        - circuit-breaker-default
+        - retry-default
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # Feature Engine - Feature calculations
+    # -------------------------------------------------------------------------
+    feature-engine:
+      rule: "Host(`api.mft.local`) && PathPrefix(`/api/v1/features`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: feature-engine
+      middlewares:
+        - strip-api-prefix
+        - rate-limit-default
+        - circuit-breaker-default
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # Prediction Engine - ML predictions
+    # -------------------------------------------------------------------------
+    prediction-engine:
+      rule: "Host(`api.mft.local`) && PathPrefix(`/api/v1/predictions`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: prediction-engine
+      middlewares:
+        - strip-api-prefix
+        - rate-limit-default
+        - circuit-breaker-ml
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # Strategy Engine - Trading strategies
+    # -------------------------------------------------------------------------
+    strategy-engine:
+      rule: "Host(`api.mft.local`) && PathPrefix(`/api/v1/strategies`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: strategy-engine
+      middlewares:
+        - strip-api-prefix
+        - rate-limit-trading
+        - circuit-breaker-default
+        - api-auth
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # Risk Engine - Risk management & validation
+    # -------------------------------------------------------------------------
+    risk-engine:
+      rule: "Host(`api.mft.local`) && PathPrefix(`/api/v1/risk`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: risk-engine
+      middlewares:
+        - strip-api-prefix
+        - rate-limit-trading
+        - circuit-breaker-critical
+        - api-auth
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # Order Management System - Order lifecycle
+    # -------------------------------------------------------------------------
+    oms:
+      rule: "Host(`api.mft.local`) && PathPrefix(`/api/v1/orders`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: oms
+      middlewares:
+        - strip-api-prefix
+        - rate-limit-trading
+        - circuit-breaker-critical
+        - api-auth
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # Position Sizing - Position calculations
+    # -------------------------------------------------------------------------
+    position-sizing:
+      rule: "Host(`api.mft.local`) && PathPrefix(`/api/v1/positions`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: position-sizing
+      middlewares:
+        - strip-api-prefix
+        - rate-limit-trading
+        - circuit-breaker-default
+        - api-auth
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # Broker Adapter - Broker integration
+    # -------------------------------------------------------------------------
+    broker-adapter:
+      rule: "Host(`api.mft.local`) && PathPrefix(`/api/v1/broker`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: broker-adapter
+      middlewares:
+        - strip-api-prefix
+        - rate-limit-broker
+        - circuit-breaker-critical
+        - api-auth
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # Monitoring Service - Alerts & notifications
+    # -------------------------------------------------------------------------
+    monitoring-service:
+      rule: "Host(`api.mft.local`) && PathPrefix(`/api/v1/monitoring`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: monitoring-service
+      middlewares:
+        - strip-api-prefix
+        - rate-limit-default
+        - circuit-breaker-default
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # External Data Service - NSE, FII/DII data
+    # -------------------------------------------------------------------------
+    external-data:
+      rule: "Host(`api.mft.local`) && PathPrefix(`/api/v1/external`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: external-data
+      middlewares:
+        - strip-api-prefix
+        - rate-limit-external
+        - circuit-breaker-default
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # Backtest Service - Backtesting engine
+    # -------------------------------------------------------------------------
+    backtest:
+      rule: "Host(`api.mft.local`) && PathPrefix(`/api/v1/backtest`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: backtest
+      middlewares:
+        - strip-api-prefix
+        - rate-limit-backtest
+        - circuit-breaker-default
+        - api-auth
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # Simulator Engine - Simulation & paper trading
+    # -------------------------------------------------------------------------
+    simulator-engine:
+      rule: "Host(`api.mft.local`) && PathPrefix(`/api/v1/simulator`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: simulator-engine
+      middlewares:
+        - strip-api-prefix
+        - rate-limit-backtest
+        - circuit-breaker-default
+        - api-auth
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # ML Engine - Model training
+    # -------------------------------------------------------------------------
+    ml-engine:
+      rule: "Host(`api.mft.local`) && PathPrefix(`/api/v1/ml`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: ml-engine
+      middlewares:
+        - strip-api-prefix
+        - rate-limit-default
+        - circuit-breaker-ml
+        - api-auth
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # Grafana Dashboard (proxied through gateway)
+    # -------------------------------------------------------------------------
+    grafana:
+      rule: "Host(`grafana.mft.local`) || (Host(`api.mft.local`) && PathPrefix(`/grafana`))"
+      entryPoints:
+        - websecure
+      service: grafana
+      middlewares:
+        - strip-grafana-prefix
+        - rate-limit-dashboard
+      tls: {}
+
+    # -------------------------------------------------------------------------
+    # Prometheus (internal only)
+    # -------------------------------------------------------------------------
+    prometheus:
+      rule: "Host(`prometheus.mft.local`)"
+      entryPoints:
+        - internal
+      service: prometheus
+      middlewares:
+        - internal-whitelist
+
+    # -------------------------------------------------------------------------
+    # Health Check Aggregator
+    # -------------------------------------------------------------------------
+    health-check:
+      rule: "Host(`api.mft.local`) && Path(`/health`, `/health/live`, `/health/ready`)"
+      entryPoints:
+        - websecure
+        - internal
+      service: health-aggregator
+      middlewares:
+        - rate-limit-health
+      tls: {}
+
+  # ===========================================================================
+  # SERVICES - Backend service definitions
+  # ===========================================================================
+  services:
+
+    market-data-gateway:
+      loadBalancer:
+        servers:
+          - url: "http://market-data-gateway:8001"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+          scheme: http
+
+    orderbook-service:
+      loadBalancer:
+        servers:
+          - url: "http://orderbook-service:8002"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+          scheme: http
+
+    feature-engine:
+      loadBalancer:
+        servers:
+          - url: "http://feature-engine:8003"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+          scheme: http
+
+    prediction-engine:
+      loadBalancer:
+        servers:
+          - url: "http://prediction-engine:8004"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+          scheme: http
+
+    strategy-engine:
+      loadBalancer:
+        servers:
+          - url: "http://strategy-engine:8005"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+          scheme: http
+
+    simulator-engine:
+      loadBalancer:
+        servers:
+          - url: "http://simulator-engine:8006"
+        healthCheck:
+          path: /health
+          interval: 15s
+          timeout: 5s
+          scheme: http
+
+    risk-engine:
+      loadBalancer:
+        servers:
+          - url: "http://risk-engine:8007"
+        healthCheck:
+          path: /health
+          interval: 5s
+          timeout: 2s
+          scheme: http
+        passHostHeader: true
+
+    oms:
+      loadBalancer:
+        servers:
+          - url: "http://oms:8008"
+        healthCheck:
+          path: /health
+          interval: 5s
+          timeout: 2s
+          scheme: http
+        passHostHeader: true
+
+    position-sizing:
+      loadBalancer:
+        servers:
+          - url: "http://position-sizing:8009"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+          scheme: http
+
+    broker-adapter:
+      loadBalancer:
+        servers:
+          - url: "http://broker-adapter:8010"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+          scheme: http
+
+    monitoring-service:
+      loadBalancer:
+        servers:
+          - url: "http://monitoring:8011"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+          scheme: http
+
+    external-data:
+      loadBalancer:
+        servers:
+          - url: "http://external-data:8012"
+        healthCheck:
+          path: /health
+          interval: 15s
+          timeout: 5s
+          scheme: http
+
+    backtest:
+      loadBalancer:
+        servers:
+          - url: "http://backtest:8013"
+        healthCheck:
+          path: /health
+          interval: 15s
+          timeout: 5s
+          scheme: http
+
+    ml-engine:
+      loadBalancer:
+        servers:
+          - url: "http://ml-engine:8007"
+        healthCheck:
+          path: /health
+          interval: 15s
+          timeout: 5s
+          scheme: http
+
+    grafana:
+      loadBalancer:
+        servers:
+          - url: "http://grafana:3000"
+        healthCheck:
+          path: /api/health
+          interval: 30s
+          timeout: 5s
+          scheme: http
+
+    prometheus:
+      loadBalancer:
+        servers:
+          - url: "http://prometheus:9090"
+        healthCheck:
+          path: /-/healthy
+          interval: 30s
+          timeout: 5s
+          scheme: http
+
+    # Health aggregator returns composite health of all services
+    health-aggregator:
+      loadBalancer:
+        servers:
+          - url: "http://market-data-gateway:8001"
+        healthCheck:
+          path: /health
+          interval: 10s
+          timeout: 3s
+
+  # ===========================================================================
+  # MIDDLEWARES - Request/Response transformations
+  # ===========================================================================
+  middlewares:
+
+    # -------------------------------------------------------------------------
+    # Security Headers
+    # -------------------------------------------------------------------------
+    security-headers:
+      headers:
+        frameDeny: true
+        browserXssFilter: true
+        contentTypeNosniff: true
+        forceSTSHeader: true
+        stsIncludeSubdomains: true
+        stsPreload: true
+        stsSeconds: 31536000
+        customFrameOptionsValue: "SAMEORIGIN"
+        customResponseHeaders:
+          X-Robots-Tag: "noindex,nofollow,nosnippet,noarchive,notranslate,noimageindex"
+          Server: "MFT-Gateway"
+          X-Powered-By: ""
+
+    # -------------------------------------------------------------------------
+    # Path Stripping
+    # -------------------------------------------------------------------------
+    strip-api-prefix:
+      stripPrefix:
+        prefixes:
+          - "/api/v1/market-data"
+          - "/api/v1/orderbook"
+          - "/api/v1/features"
+          - "/api/v1/predictions"
+          - "/api/v1/strategies"
+          - "/api/v1/risk"
+          - "/api/v1/orders"
+          - "/api/v1/positions"
+          - "/api/v1/broker"
+          - "/api/v1/monitoring"
+          - "/api/v1/external"
+          - "/api/v1/backtest"
+          - "/api/v1/simulator"
+          - "/api/v1/ml"
+
+    strip-grafana-prefix:
+      stripPrefix:
+        prefixes:
+          - "/grafana"
+
+    # -------------------------------------------------------------------------
+    # Rate Limiting - Token Bucket Algorithm
+    # -------------------------------------------------------------------------
+
+    # Global rate limit (applied to all requests)
+    rate-limit-global:
+      rateLimit:
+        average: 1000            # Requests per second
+        burst: 2000              # Max burst size
+        period: 1s
+
+    # Default rate limit for most services
+    rate-limit-default:
+      rateLimit:
+        average: 100             # 100 req/s
+        burst: 200
+        period: 1s
+        sourceCriterion:
+          ipStrategy:
+            depth: 1
+
+    # Market data - higher limits (real-time streaming)
+    rate-limit-market-data:
+      rateLimit:
+        average: 500             # 500 req/s for market data
+        burst: 1000
+        period: 1s
+        sourceCriterion:
+          ipStrategy:
+            depth: 1
+
+    # Trading endpoints - stricter limits
+    rate-limit-trading:
+      rateLimit:
+        average: 50              # 50 req/s for trading
+        burst: 100
+        period: 1s
+        sourceCriterion:
+          ipStrategy:
+            depth: 1
+
+    # Broker adapter - match broker API limits
+    rate-limit-broker:
+      rateLimit:
+        average: 10              # 10 req/s (Zerodha limit ~3 req/s)
+        burst: 20
+        period: 1s
+        sourceCriterion:
+          ipStrategy:
+            depth: 1
+
+    # External data - rate limited to prevent blocking
+    rate-limit-external:
+      rateLimit:
+        average: 5               # 5 req/s
+        burst: 10
+        period: 1s
+        sourceCriterion:
+          ipStrategy:
+            depth: 1
+
+    # Backtest - lower limits (resource intensive)
+    rate-limit-backtest:
+      rateLimit:
+        average: 5               # 5 req/s
+        burst: 10
+        period: 1s
+        sourceCriterion:
+          ipStrategy:
+            depth: 1
+
+    # Dashboard rate limit
+    rate-limit-dashboard:
+      rateLimit:
+        average: 30
+        burst: 50
+        period: 1s
+
+    # Health check - generous limits
+    rate-limit-health:
+      rateLimit:
+        average: 100
+        burst: 200
+        period: 1s
+
+    # -------------------------------------------------------------------------
+    # Circuit Breakers - Prevent cascade failures
+    # -------------------------------------------------------------------------
+
+    # Default circuit breaker
+    circuit-breaker-default:
+      circuitBreaker:
+        expression: "ResponseCodeRatio(500, 600, 0, 600) > 0.30 || NetworkErrorRatio() > 0.10"
+        checkPeriod: 10s
+        fallbackDuration: 30s
+        recoveryDuration: 60s
+
+    # Critical services (OMS, Risk, Broker) - more sensitive
+    circuit-breaker-critical:
+      circuitBreaker:
+        expression: "ResponseCodeRatio(500, 600, 0, 600) > 0.10 || NetworkErrorRatio() > 0.05"
+        checkPeriod: 5s
+        fallbackDuration: 15s
+        recoveryDuration: 30s
+
+    # ML services - more tolerant (can be slower)
+    circuit-breaker-ml:
+      circuitBreaker:
+        expression: "ResponseCodeRatio(500, 600, 0, 600) > 0.50 || NetworkErrorRatio() > 0.20"
+        checkPeriod: 30s
+        fallbackDuration: 60s
+        recoveryDuration: 120s
+
+    # -------------------------------------------------------------------------
+    # Retry Logic
+    # -------------------------------------------------------------------------
+    retry-default:
+      retry:
+        attempts: 3
+        initialInterval: 100ms
+
+    # -------------------------------------------------------------------------
+    # Authentication - Basic Auth for Dashboard
+    # -------------------------------------------------------------------------
+    dashboard-auth:
+      basicAuth:
+        # admin:$apr1$xyz... (generate with: htpasswd -nb admin password)
+        # Default: admin/mft_admin_password
+        users:
+          - "admin:$apr1$mft$zK8.9QgPJFRNr7mxvHqPZ/"
+        realm: "MFT Dashboard"
+        removeHeader: true
+
+    # API Key authentication (header-based)
+    api-auth:
+      headers:
+        customRequestHeaders:
+          X-MFT-Auth: "validated"
+      # In production, use ForwardAuth to validate API keys:
+      # forwardAuth:
+      #   address: "http://auth-service:8000/validate"
+      #   trustForwardHeader: true
+      #   authResponseHeaders:
+      #     - "X-User-Id"
+      #     - "X-User-Role"
+
+    # -------------------------------------------------------------------------
+    # IP Whitelist - Internal services only
+    # -------------------------------------------------------------------------
+    internal-whitelist:
+      ipWhiteList:
+        sourceRange:
+          - "127.0.0.1/32"
+          - "10.0.0.0/8"
+          - "172.16.0.0/12"
+          - "192.168.0.0/16"
+
+    # -------------------------------------------------------------------------
+    # Compression
+    # -------------------------------------------------------------------------
+    compress:
+      compress:
+        excludedContentTypes:
+          - "text/event-stream"
+
+    # -------------------------------------------------------------------------
+    # CORS Configuration
+    # -------------------------------------------------------------------------
+    cors:
+      headers:
+        accessControlAllowMethods:
+          - "GET"
+          - "POST"
+          - "PUT"
+          - "DELETE"
+          - "OPTIONS"
+        accessControlAllowHeaders:
+          - "Content-Type"
+          - "Authorization"
+          - "X-API-Key"
+          - "X-Request-ID"
+        accessControlAllowOriginList:
+          - "https://mft.local"
+          - "https://dashboard.mft.local"
+        accessControlMaxAge: 100
+        addVaryHeader: true
+
+    # -------------------------------------------------------------------------
+    # Request ID Injection
+    # -------------------------------------------------------------------------
+    request-id:
+      headers:
+        customRequestHeaders:
+          X-Request-ID: "{{ uuid }}"
+
+# -----------------------------------------------------------------------------
+# TCP Configuration (if needed for direct database access)
+# -----------------------------------------------------------------------------
+tcp:
+  routers:
+    # Redis (internal only)
+    redis-internal:
+      entryPoints:
+        - internal
+      rule: "HostSNI(`*`)"
+      service: redis-master
+
+  services:
+    redis-master:
+      loadBalancer:
+        servers:
+          - address: "redis-master:6379"
+

@@ -3,13 +3,20 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install dependencies
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+
+# Install Python dependencies (including websockets for live console)
 RUN pip install --no-cache-dir \
     fastapi==0.104.1 \
-    uvicorn==0.24.0 \
+    "uvicorn[standard]==0.24.0" \
     redis==5.0.1 \
     numpy==1.26.2 \
-    pyyaml==6.0.1
+    pyyaml==6.0.1 \
+    requests==2.31.0 \
+    websockets==12.0 \
+    kiteconnect==5.0.1 \
+    asyncpg==0.29.0
 
 # Copy application files
 COPY base_strategy.py .
@@ -17,6 +24,10 @@ COPY strategy_engine.py .
 COPY momentum_breakout.py .
 COPY range_trading.py .
 COPY expiry_day.py .
+COPY option_subscription_manager.py .
+COPY scalping_strategy.py .
+COPY console_ui.py .
+COPY trade_persistence.py .
 
 # Copy new strategies module
 COPY strategies/ ./strategies/

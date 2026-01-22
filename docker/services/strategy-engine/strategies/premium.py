@@ -6,6 +6,8 @@ MFT Trading System - Premium Collection Strategies
 - Iron Butterfly: ATM premium collection (expiry day)
 - Short Strangle: OTM premium selling
 - EOD Theta: End of day theta decay
+
+Updated to match strategy_engine interface: check_entry(features, prediction)
 """
 
 from datetime import datetime, date
@@ -26,14 +28,33 @@ class IronCondorStrategy(BaseStrategy):
     Target: 40% of credit received
     """
     
-    def check_entry(self, timestamp: datetime, features: Dict,
-                   spot: float, vix: float, expiry: date) -> Optional[TradeSetup]:
+    def check_entry(self, features: Dict, prediction: Dict) -> Optional[TradeSetup]:
+        """Check entry - compatible with strategy engine interface"""
+        timestamp = datetime.now()
+        
         if not self.can_trade(timestamp):
             return None
         
+        # Extract data from features
+        spot = features.get('spot_price', features.get('last_price', 0))
+        vix = features.get('vix_level', 15.0)
+        
+        if spot == 0:
+            return None
+        
+        # Get expiry
+        expiry_str = features.get('expiry', None)
+        if expiry_str:
+            try:
+                expiry = datetime.strptime(str(expiry_str), '%y%m%d').date() if isinstance(expiry_str, (int, str)) else expiry_str
+            except:
+                expiry = date.today()
+        else:
+            expiry = date.today()
+        
         mom_5 = abs(features.get('momentum_5', 0))
         mom_10 = abs(features.get('momentum_10', 0))
-        range_pct = features.get('range_pct', 0.01)
+        range_pct = features.get('range_pct', features.get('day_range_pct', 0.01))
         
         # Need quiet market
         if mom_5 > self.config.get('max_momentum_5', 0.001):
@@ -82,8 +103,10 @@ class IronButterflyStrategy(BaseStrategy):
     Entry: Expiry day, afternoon, low momentum, VIX < 18
     """
     
-    def check_entry(self, timestamp: datetime, features: Dict,
-                   spot: float, vix: float, expiry: date) -> Optional[TradeSetup]:
+    def check_entry(self, features: Dict, prediction: Dict) -> Optional[TradeSetup]:
+        """Check entry - compatible with strategy engine interface"""
+        timestamp = datetime.now()
+        
         if not self.can_trade(timestamp):
             return None
         
@@ -94,6 +117,23 @@ class IronButterflyStrategy(BaseStrategy):
         hour = timestamp.hour
         if hour < 12 or hour > 14:
             return None
+        
+        # Extract data from features
+        spot = features.get('spot_price', features.get('last_price', 0))
+        vix = features.get('vix_level', 15.0)
+        
+        if spot == 0:
+            return None
+        
+        # Get expiry
+        expiry_str = features.get('expiry', None)
+        if expiry_str:
+            try:
+                expiry = datetime.strptime(str(expiry_str), '%y%m%d').date() if isinstance(expiry_str, (int, str)) else expiry_str
+            except:
+                expiry = date.today()
+        else:
+            expiry = date.today()
         
         mom_5 = abs(features.get('momentum_5', 0))
         if mom_5 > 0.0015:
@@ -136,10 +176,29 @@ class ShortStrangleStrategy(BaseStrategy):
     Warning: High risk due to naked positions
     """
     
-    def check_entry(self, timestamp: datetime, features: Dict,
-                   spot: float, vix: float, expiry: date) -> Optional[TradeSetup]:
+    def check_entry(self, features: Dict, prediction: Dict) -> Optional[TradeSetup]:
+        """Check entry - compatible with strategy engine interface"""
+        timestamp = datetime.now()
+        
         if not self.can_trade(timestamp):
             return None
+        
+        # Extract data from features
+        spot = features.get('spot_price', features.get('last_price', 0))
+        vix = features.get('vix_level', 15.0)
+        
+        if spot == 0:
+            return None
+        
+        # Get expiry
+        expiry_str = features.get('expiry', None)
+        if expiry_str:
+            try:
+                expiry = datetime.strptime(str(expiry_str), '%y%m%d').date() if isinstance(expiry_str, (int, str)) else expiry_str
+            except:
+                expiry = date.today()
+        else:
+            expiry = date.today()
         
         mom_5 = abs(features.get('momentum_5', 0))
         mom_10 = abs(features.get('momentum_10', 0))
@@ -185,8 +244,10 @@ class EODThetaStrategy(BaseStrategy):
     Hold overnight for theta decay
     """
     
-    def check_entry(self, timestamp: datetime, features: Dict,
-                   spot: float, vix: float, expiry: date) -> Optional[TradeSetup]:
+    def check_entry(self, features: Dict, prediction: Dict) -> Optional[TradeSetup]:
+        """Check entry - compatible with strategy engine interface"""
+        timestamp = datetime.now()
+        
         if not self.can_trade(timestamp):
             return None
         
@@ -198,6 +259,23 @@ class EODThetaStrategy(BaseStrategy):
             return None
         if hour > 15 or (hour == 15 and minute > 15):
             return None
+        
+        # Extract data from features
+        spot = features.get('spot_price', features.get('last_price', 0))
+        vix = features.get('vix_level', 15.0)
+        
+        if spot == 0:
+            return None
+        
+        # Get expiry
+        expiry_str = features.get('expiry', None)
+        if expiry_str:
+            try:
+                expiry = datetime.strptime(str(expiry_str), '%y%m%d').date() if isinstance(expiry_str, (int, str)) else expiry_str
+            except:
+                expiry = date.today()
+        else:
+            expiry = date.today()
         
         mom_5 = abs(features.get('momentum_5', 0))
         

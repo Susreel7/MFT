@@ -1,242 +1,69 @@
 """
-MFT Trading System - Test Configuration
-========================================
+MFT Trading System - Test Configuration & Fixtures
+===================================================
+
 Shared fixtures and configuration for all Python tests.
 """
 
-import os
 import sys
+import os
+
+# Configure paths BEFORE any other imports
+# This is critical for test discovery
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+# Add strategy engine path for strategy imports
+STRATEGY_ENGINE_PATH = os.path.join(PROJECT_ROOT, 'docker/services/strategy-engine')
+if STRATEGY_ENGINE_PATH not in sys.path:
+    sys.path.insert(0, STRATEGY_ENGINE_PATH)
+
+# Now import other modules
 import pytest
-import asyncio
-from typing import Dict, Any, Generator
-from unittest.mock import MagicMock, AsyncMock
+from datetime import datetime, date, timedelta
+from typing import Dict
+import numpy as np
 
-# Add project root to path
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, PROJECT_ROOT)
-
-
-# =============================================================================
-# ENVIRONMENT CONFIGURATION
-# =============================================================================
-
+# Test configuration
 @pytest.fixture(scope="session")
-def test_config() -> Dict[str, Any]:
-    """Test configuration matching Docker compose settings."""
+def test_config():
+    """Test configuration for services"""
     return {
-        # PostgreSQL
+        "gateway": {"host": "localhost", "port": 8001},
+        "orderbook": {"host": "localhost", "port": 8002},
+        "features": {"host": "localhost", "port": 8003},
+        "prediction": {"host": "localhost", "port": 8004},
+        "strategy": {"host": "localhost", "port": 8010},
+        "simulator": {"host": "localhost", "port": 8006},
+        "ml": {"host": "localhost", "port": 8007},
+        "redis": {"host": "localhost", "port": 6379, "password": "redis_secure_password"},
         "postgres": {
-            "host": os.getenv("POSTGRES_HOST", "localhost"),
-            "port": int(os.getenv("POSTGRES_PORT", "5432")),
-            "database": os.getenv("POSTGRES_DB", "mft_trading"),
-            "user": os.getenv("POSTGRES_USER", "mft_admin"),
-            "password": os.getenv("POSTGRES_PASSWORD", "mft_secure_password"),
+            "host": "localhost",
+            "port": 5432,
+            "database": "mft_db",
+            "user": "mft_admin",
+            "password": "change_this_timescale_password"
         },
-        # Redis
-        "redis": {
-            "host": os.getenv("REDIS_HOST", "localhost"),
-            "port": int(os.getenv("REDIS_PORT", "6379")),
-            "password": os.getenv("REDIS_PASSWORD", "redis_secure_password"),
-        },
-        # TimescaleDB
         "timescale": {
-            "host": os.getenv("TIMESCALE_HOST", "localhost"),
-            "port": int(os.getenv("TIMESCALE_PORT", "5434")),
-            "database": os.getenv("TIMESCALE_DB", "mft_timeseries"),
-            "user": os.getenv("TIMESCALE_USER", "mft_admin"),
-            "password": os.getenv("TIMESCALE_PASSWORD", "timescale_secure_password"),
-        },
-        # Services
-        "gateway": {
-            "host": os.getenv("GATEWAY_HOST", "localhost"),
-            "port": int(os.getenv("GATEWAY_PORT", "8001")),
-        },
-        "orderbook": {
-            "host": os.getenv("ORDERBOOK_HOST", "localhost"),
-            "port": int(os.getenv("ORDERBOOK_PORT", "8002")),
-        },
-        # Kite API
-        "kite": {
-            "api_key": os.getenv("KITE_API_KEY", ""),
-            "access_token": os.getenv("KITE_ACCESS_TOKEN", ""),
-        },
-        # Streams
-        "streams": {
-            "ticks": "mft:ticks",
-            "depth": "mft:depth",
-            "oi": "mft:oi",
-        },
-    }
-
-
-# =============================================================================
-# EVENT LOOP
-# =============================================================================
-
-@pytest.fixture(scope="session")
-def event_loop():
-    """Create event loop for async tests."""
-    loop = asyncio.get_event_loop_policy().new_event_loop()
-    yield loop
-    loop.close()
-
-
-# =============================================================================
-# MOCK FIXTURES
-# =============================================================================
-
-@pytest.fixture
-def mock_redis():
-    """Mock Redis client."""
-    redis_mock = MagicMock()
-    redis_mock.ping.return_value = True
-    redis_mock.xadd.return_value = "1234567890-0"
-    redis_mock.xlen.return_value = 100
-    redis_mock.xread.return_value = []
-    redis_mock.xreadgroup.return_value = []
-    return redis_mock
-
-
-@pytest.fixture
-def mock_kite_client():
-    """Mock Kite Connect client."""
-    kite_mock = MagicMock()
-    kite_mock.profile.return_value = {
-        "user_id": "TEST123",
-        "user_name": "Test User",
-        "email": "test@example.com",
-    }
-    kite_mock.ltp.return_value = {
-        "NSE:NIFTY 50": {"last_price": 25000.0},
-        "NSE:NIFTY BANK": {"last_price": 52000.0},
-    }
-    kite_mock.quote.return_value = {
-        "NSE:NIFTY 50": {
-            "last_price": 25000.0,
-            "ohlc": {"open": 24900, "high": 25100, "low": 24800, "close": 25000},
-            "volume": 1000000,
+            "host": "localhost",
+            "port": 5434,
+            "database": "mft_timeseries",
+            "user": "mft_admin",
+            "password": "change_this_timescale_password"
         }
     }
-    kite_mock.historical_data.return_value = [
-        {"date": "2024-01-14 09:15:00", "open": 25000, "high": 25050, "low": 24950, "close": 25025, "volume": 10000},
-        {"date": "2024-01-14 09:16:00", "open": 25025, "high": 25075, "low": 25000, "close": 25050, "volume": 12000},
-    ]
-    return kite_mock
 
 
-@pytest.fixture
-def mock_websocket():
-    """Mock WebSocket connection."""
-    ws_mock = AsyncMock()
-    ws_mock.recv.return_value = b'\x00\x00\x00\x01\x00\x00\x00\x08'  # Sample tick
-    ws_mock.send.return_value = None
-    ws_mock.close.return_value = None
-    return ws_mock
+# ============================================================================
+# DATABASE FIXTURES
+# ============================================================================
 
-
-# =============================================================================
-# SAMPLE DATA FIXTURES
-# =============================================================================
-
-@pytest.fixture
-def sample_tick() -> Dict[str, Any]:
-    """Sample tick data."""
-    return {
-        "instrument_token": 256265,
-        "last_price": 25000.50,
-        "last_traded_quantity": 100,
-        "volume_traded": 5000000,
-        "total_buy_quantity": 1000000,
-        "total_sell_quantity": 900000,
-        "change": 150.25,
-        "ohlc": {
-            "open": 24850.0,
-            "high": 25100.0,
-            "low": 24800.0,
-            "close": 25000.50,
-        },
-        "oi": 1500000,
-        "exchange_timestamp": "2024-01-14T10:30:00+0530",
-    }
-
-
-@pytest.fixture
-def sample_depth() -> Dict[str, Any]:
-    """Sample market depth data."""
-    return {
-        "instrument_token": 256265,
-        "bids": [
-            {"price": 25000.00, "quantity": 1000, "orders": 10},
-            {"price": 24999.50, "quantity": 1500, "orders": 15},
-            {"price": 24999.00, "quantity": 2000, "orders": 20},
-            {"price": 24998.50, "quantity": 2500, "orders": 25},
-            {"price": 24998.00, "quantity": 3000, "orders": 30},
-        ],
-        "asks": [
-            {"price": 25000.50, "quantity": 1200, "orders": 12},
-            {"price": 25001.00, "quantity": 1800, "orders": 18},
-            {"price": 25001.50, "quantity": 2200, "orders": 22},
-            {"price": 25002.00, "quantity": 2800, "orders": 28},
-            {"price": 25002.50, "quantity": 3200, "orders": 32},
-        ],
-        "timestamp": "2024-01-14T10:30:00+0530",
-    }
-
-
-@pytest.fixture
-def sample_candles() -> list:
-    """Sample historical candle data."""
-    return [
-        {"date": "2024-01-14 09:15:00", "open": 25000, "high": 25050, "low": 24950, "close": 25025, "volume": 100000},
-        {"date": "2024-01-14 09:16:00", "open": 25025, "high": 25075, "low": 25000, "close": 25050, "volume": 120000},
-        {"date": "2024-01-14 09:17:00", "open": 25050, "high": 25100, "low": 25025, "close": 25075, "volume": 150000},
-        {"date": "2024-01-14 09:18:00", "open": 25075, "high": 25125, "low": 25050, "close": 25100, "volume": 130000},
-        {"date": "2024-01-14 09:19:00", "open": 25100, "high": 25150, "low": 25075, "close": 25125, "volume": 140000},
-    ]
-
-
-# =============================================================================
-# INSTRUMENT FIXTURES
-# =============================================================================
-
-@pytest.fixture
-def instruments() -> Dict[int, str]:
-    """Map of instrument tokens to symbols."""
-    return {
-        256265: "NIFTY 50",
-        260105: "NIFTY BANK",
-        738561: "RELIANCE",
-        341249: "HDFC BANK",
-        2953217: "TCS",
-    }
-
-
-# =============================================================================
-# CONNECTION HELPERS
-# =============================================================================
-
-@pytest.fixture
-def redis_connection(test_config):
-    """Real Redis connection for integration tests."""
-    import redis
-    try:
-        r = redis.Redis(
-            host=test_config["redis"]["host"],
-            port=test_config["redis"]["port"],
-            password=test_config["redis"]["password"],
-            decode_responses=True,
-        )
-        r.ping()
-        yield r
-        r.close()
-    except Exception as e:
-        pytest.skip(f"Redis not available: {e}")
-
-
-@pytest.fixture
+@pytest.fixture(scope="module")
 def postgres_connection(test_config):
-    """Real PostgreSQL connection for integration tests."""
+    """PostgreSQL connection fixture"""
     import psycopg2
+    
     try:
         conn = psycopg2.connect(
             host=test_config["postgres"]["host"],
@@ -251,14 +78,294 @@ def postgres_connection(test_config):
         pytest.skip(f"PostgreSQL not available: {e}")
 
 
-# =============================================================================
-# MARKERS
-# =============================================================================
+@pytest.fixture(scope="module")
+def redis_connection(test_config):
+    """Redis connection fixture"""
+    import redis
+    
+    try:
+        r = redis.Redis(
+            host=test_config["redis"]["host"],
+            port=test_config["redis"]["port"],
+            password=test_config["redis"].get("password"),
+            decode_responses=True
+        )
+        r.ping()
+        yield r
+        r.close()
+    except Exception as e:
+        pytest.skip(f"Redis not available: {e}")
 
-def pytest_configure(config):
-    """Register custom markers."""
-    config.addinivalue_line("markers", "unit: Unit tests (no external dependencies)")
-    config.addinivalue_line("markers", "integration: Integration tests (require Docker)")
-    config.addinivalue_line("markers", "slow: Slow tests (load testing)")
-    config.addinivalue_line("markers", "kite_api: Tests requiring Kite API access")
 
+@pytest.fixture(scope="module")
+def timescale_connection(test_config):
+    """TimescaleDB connection fixture"""
+    import psycopg2
+    
+    try:
+        conn = psycopg2.connect(
+            host=test_config["timescale"]["host"],
+            port=test_config["timescale"]["port"],
+            database=test_config["timescale"]["database"],
+            user=test_config["timescale"]["user"],
+            password=test_config["timescale"]["password"],
+        )
+        yield conn
+        conn.close()
+    except Exception as e:
+        pytest.skip(f"TimescaleDB not available: {e}")
+
+
+# ============================================================================
+# MARKET DATA FIXTURES
+# ============================================================================
+
+@pytest.fixture
+def sample_timestamp():
+    """Sample trading timestamp (10:30 AM IST)"""
+    return datetime(2026, 1, 15, 10, 30, 0)
+
+
+@pytest.fixture
+def sample_expiry():
+    """Sample expiry date (nearest Thursday)"""
+    today = date(2026, 1, 15)
+    days_until_thursday = (3 - today.weekday()) % 7
+    return today + timedelta(days=days_until_thursday)
+
+
+@pytest.fixture
+def sample_spot():
+    """Sample NIFTY spot price"""
+    return 25000.0
+
+
+@pytest.fixture
+def sample_vix():
+    """Sample VIX level (normal market)"""
+    return 14.5
+
+
+# ============================================================================
+# STRATEGY TEST FIXTURES
+# ============================================================================
+
+@pytest.fixture
+def bullish_features():
+    """Features for bullish market conditions"""
+    return {
+        'spot_price': 25000,
+        'momentum_5': 0.002,  # Strong positive momentum
+        'momentum_10': 0.0015,
+        'rsi': 58,
+        'vix_level': 14.5,
+        'atr_compression': 0.65,
+        'range_pct': 0.005,
+        'pcr_oi': 0.85,
+        'iv_rank': 35,
+        'minutes_since_open': 60,
+        'minutes_to_close': 180,
+        'bb_width': 0.012,
+    }
+
+
+@pytest.fixture
+def bearish_features():
+    """Features for bearish market conditions"""
+    return {
+        'spot_price': 25000,
+        'momentum_5': -0.002,  # Strong negative momentum
+        'momentum_10': -0.0018,
+        'rsi': 38,
+        'vix_level': 16.5,
+        'atr_compression': 0.7,
+        'range_pct': 0.006,
+        'pcr_oi': 1.25,
+        'iv_rank': 45,
+        'minutes_since_open': 90,
+        'minutes_to_close': 150,
+        'bb_width': 0.015,
+    }
+
+
+@pytest.fixture
+def range_bound_features():
+    """Features for range-bound market conditions"""
+    return {
+        'spot_price': 25000,
+        'momentum_5': 0.0003,  # Very low momentum
+        'momentum_10': 0.0005,
+        'rsi': 50,
+        'vix_level': 15.0,
+        'atr_compression': 0.85,
+        'range_pct': 0.004,
+        'pcr_oi': 1.0,
+        'iv_rank': 50,
+        'minutes_since_open': 120,
+        'minutes_to_close': 120,
+        'bb_width': 0.008,
+    }
+
+
+@pytest.fixture
+def high_volatility_features():
+    """Features for high volatility conditions"""
+    return {
+        'spot_price': 25000,
+        'momentum_5': 0.006,  # Very high momentum
+        'momentum_10': 0.008,
+        'rsi': 75,
+        'vix_level': 25.0,  # High VIX
+        'atr_compression': 1.2,  # Expanded ATR
+        'range_pct': 0.015,
+        'pcr_oi': 0.6,  # Extreme bullish
+        'iv_rank': 85,
+        'minutes_since_open': 30,
+        'minutes_to_close': 210,
+        'bb_width': 0.025,
+    }
+
+
+@pytest.fixture
+def squeeze_features():
+    """Features for volatility squeeze (pre-breakout)"""
+    return {
+        'spot_price': 25000,
+        'momentum_5': 0.0001,
+        'momentum_10': 0.0002,
+        'rsi': 50,
+        'vix_level': 12.0,  # Low VIX
+        'atr_compression': 0.55,  # Compressed
+        'range_pct': 0.003,
+        'pcr_oi': 1.0,
+        'iv_rank': 20,
+        'minutes_since_open': 90,
+        'minutes_to_close': 150,
+        'bb_width': 0.008,  # Narrow Bollinger
+    }
+
+
+# ============================================================================
+# ML MODEL FIXTURES
+# ============================================================================
+
+@pytest.fixture
+def sample_ml_features():
+    """Sample feature vector for ML models (80 features)"""
+    np.random.seed(42)
+    return np.random.randn(1, 80)
+
+
+@pytest.fixture
+def sample_ml_batch():
+    """Batch of feature vectors for ML models"""
+    np.random.seed(42)
+    return np.random.randn(100, 80)
+
+
+# ============================================================================
+# BACKTEST FIXTURES
+# ============================================================================
+
+@pytest.fixture
+def sample_equity_curve():
+    """Sample equity curve for metrics testing"""
+    # Simulates a profitable strategy with some drawdowns
+    return [
+        200000,  # Start
+        201000, 202500, 200800, 203000, 204500,  # Week 1
+        203500, 205000, 206200, 204800, 207500,  # Week 2
+        206000, 208500, 210000, 208000, 212000,  # Week 3
+        211000, 213500, 215000,  # Final days
+    ]
+
+
+@pytest.fixture
+def sample_trades():
+    """Sample trades for metrics testing"""
+    return [
+        {'pnl': 1000, 'strategy': 'bull_call_spread', 'duration_min': 45},
+        {'pnl': 1500, 'strategy': 'iron_condor', 'duration_min': 60},
+        {'pnl': -500, 'strategy': 'bull_call_spread', 'duration_min': 30},
+        {'pnl': 3000, 'strategy': 'long_straddle', 'duration_min': 25},
+        {'pnl': 1200, 'strategy': 'iron_condor', 'duration_min': 55},
+        {'pnl': -800, 'strategy': 'bear_put_spread', 'duration_min': 20},
+        {'pnl': 2000, 'strategy': 'vix_spike_fade', 'duration_min': 90},
+        {'pnl': 1800, 'strategy': 'iron_butterfly', 'duration_min': 45},
+        {'pnl': -300, 'strategy': 'bull_call_spread', 'duration_min': 15},
+        {'pnl': 2500, 'strategy': 'long_straddle', 'duration_min': 35},
+    ]
+
+
+@pytest.fixture
+def losing_trades():
+    """Sample of mostly losing trades"""
+    return [
+        {'pnl': -500},
+        {'pnl': -800},
+        {'pnl': 200},
+        {'pnl': -1200},
+        {'pnl': -600},
+        {'pnl': 100},
+        {'pnl': -400},
+    ]
+
+
+@pytest.fixture
+def winning_trades():
+    """Sample of mostly winning trades"""
+    return [
+        {'pnl': 1500},
+        {'pnl': 2000},
+        {'pnl': -200},
+        {'pnl': 1800},
+        {'pnl': 2500},
+        {'pnl': -100},
+        {'pnl': 3000},
+    ]
+
+
+# ============================================================================
+# HELPER FUNCTIONS
+# ============================================================================
+
+def generate_mock_tick(token=256265, base_price=25000):
+    """Generate a mock tick"""
+    import random
+    return {
+        'instrument_token': token,
+        'last_price': base_price + random.uniform(-50, 50),
+        'volume': random.randint(100, 10000),
+        'timestamp': datetime.now().isoformat(),
+    }
+
+
+def generate_mock_bar(symbol='NIFTY', interval='5minute'):
+    """Generate a mock OHLCV bar"""
+    import random
+    base = 25000
+    return {
+        'symbol': symbol,
+        'interval': interval,
+        'open': base + random.uniform(-20, 20),
+        'high': base + random.uniform(10, 50),
+        'low': base + random.uniform(-50, -10),
+        'close': base + random.uniform(-20, 20),
+        'volume': random.randint(10000, 100000),
+    }
+
+
+def generate_mock_features(base_momentum=0.001, vix=15):
+    """Generate mock feature vector"""
+    return {
+        'spot_price': 25000,
+        'momentum_5': base_momentum,
+        'momentum_10': base_momentum * 0.8,
+        'rsi': 50 + base_momentum * 10000,
+        'vix_level': vix,
+        'atr_compression': 0.7,
+        'range_pct': 0.005,
+        'pcr_oi': 1.0,
+        'iv_rank': 40,
+        'bb_width': 0.015,
+    }

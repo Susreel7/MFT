@@ -1,0 +1,69 @@
+# =============================================================================
+# MFT Trading System - Traefik v3 Static Configuration
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Global Configuration
+# -----------------------------------------------------------------------------
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+# -----------------------------------------------------------------------------
+# API & Dashboard Configuration
+# -----------------------------------------------------------------------------
+api:
+  dashboard: true
+  insecure: true    # For development - set to false in production
+
+# -----------------------------------------------------------------------------
+# Entry Points - Network ingress ports
+# -----------------------------------------------------------------------------
+entryPoints:
+  web:
+    address: ":80"
+    
+  websecure:
+    address: ":443"
+
+  metrics:
+    address: ":8082"
+
+# -----------------------------------------------------------------------------
+# Providers - Service discovery sources
+# -----------------------------------------------------------------------------
+providers:
+  docker:
+    endpoint: "unix:///var/run/docker.sock"
+    exposedByDefault: false
+    network: mft_external
+    watch: true
+
+  file:
+    filename: /etc/traefik/dynamic.yml
+    watch: true
+
+# -----------------------------------------------------------------------------
+# Logging Configuration
+# -----------------------------------------------------------------------------
+log:
+  level: DEBUG
+  format: json
+
+accessLog:
+  format: json
+
+# -----------------------------------------------------------------------------
+# Metrics Configuration (Prometheus)
+# -----------------------------------------------------------------------------
+metrics:
+  prometheus:
+    entryPoint: metrics
+    addEntryPointsLabels: true
+    addRoutersLabels: true
+    addServicesLabels: true
+
+# -----------------------------------------------------------------------------
+# Ping Configuration (Health Check)
+# -----------------------------------------------------------------------------
+ping: {}

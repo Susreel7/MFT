@@ -1,0 +1,19 @@
+# MFT Risk Engine Dependencies
+
+# Web Framework
+fastapi>=0.100.0
+uvicorn>=0.23.0
+pydantic>=2.0.0
+
+# Redis
+redis>=4.5.0
+
+# Configuration
+pyyaml>=6.0
+
+# Math
+numpy>=1.24.0
+
+# HTTP Client (for Telegram)
+requests>=2.28.0
+

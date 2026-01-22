@@ -211,22 +211,74 @@ recovery_procedures:
     wait_period_seconds: 60
 
 # -----------------------------------------------------------------------------
-# Alerting Configuration
+# Alerting & Notification Configuration
+# -----------------------------------------------------------------------------
+# Note: Credentials (bot tokens, chat IDs) are in credentials.yaml
+# This section controls alert behavior and thresholds
 # -----------------------------------------------------------------------------
 alerting:
   # Telegram alerts
   telegram:
     enabled: true
     alert_levels: ["HIGH", "CRITICAL"]
-    throttle_seconds: 60        # Don't spam - min 60s between alerts
+    throttle_seconds: 60              # Min time between same alert type
     
-  # Email alerts
+    # Message formatting
+    include_timestamp: true
+    include_position_details: true
+    include_pnl: true
+    
+    # Alert types to send
+    send_on:
+      kill_switch_activated: true
+      daily_loss_warning: true
+      trade_rejection: true
+      position_closed: true
+      system_error: true
+      api_disconnect: true
+    
+  # Email alerts (backup channel)
   email:
-    enabled: false              # Enable when configured
+    enabled: false                    # Enable when configured
     alert_levels: ["CRITICAL"]
+    throttle_seconds: 300             # 5 min between emails
     
-  # Log alerts
+  # Log alerts (always enabled for audit)
   logging:
     enabled: true
-    alert_levels: ["MEDIUM", "HIGH", "CRITICAL"]
+    alert_levels: ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    
+  # Discord/Slack webhooks (optional)
+  webhooks:
+    enabled: false
+    alert_levels: ["HIGH", "CRITICAL"]
+    throttle_seconds: 60
+
+# -----------------------------------------------------------------------------
+# Alert Priority Definitions
+# -----------------------------------------------------------------------------
+alert_priorities:
+  CRITICAL:
+    description: "Immediate action required - system at risk"
+    channels: ["telegram", "email", "logging"]
+    sound: true
+    repeat_interval_seconds: 300      # Re-alert every 5 min until resolved
+    
+  HIGH:
+    description: "Important - requires attention soon"
+    channels: ["telegram", "logging"]
+    sound: false
+    repeat_interval_seconds: 0        # No repeat
+    
+  MEDIUM:
+    description: "Notable event - review when convenient"
+    channels: ["logging"]
+    sound: false
+    repeat_interval_seconds: 0
+    
+  LOW:
+    description: "Informational - for audit trail"
+    channels: ["logging"]
+    sound: false
+    repeat_interval_seconds: 0
 

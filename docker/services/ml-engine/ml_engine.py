@@ -440,5 +440,7 @@ async def list_models():
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8007)
+    port = int(os.getenv('PORT', '8014'))
+    host = os.getenv('HOST', '0.0.0.0')
+    uvicorn.run(app, host=host, port=port)
 

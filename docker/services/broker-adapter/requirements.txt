@@ -1,0 +1,21 @@
+# MFT Broker Adapter Dependencies
+# ================================
+
+# Async Redis
+redis>=4.0.0
+
+# FastAPI stack
+fastapi>=0.104.0
+uvicorn>=0.23.2
+
+# HTTP client for internal calls
+aiohttp>=3.9.0
+requests>=2.28.0
+
+# Zerodha Kite Connect SDK
+kiteconnect>=4.1.0
+
+# Config
+python-dotenv>=1.0.0
+pyyaml>=6.0
+

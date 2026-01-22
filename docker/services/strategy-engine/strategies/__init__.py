@@ -2,7 +2,7 @@
 MFT Trading System - Strategy Collection
 =========================================
 
-All options trading strategies for NIFTY/BANKNIFTY organized by category:
+All options trading strategies for NIFTY/BANKNIFTY/SENSEX organized by category:
 
 DIRECTIONAL (spreads.py):
 - BullCallSpreadStrategy: Bullish debit spread
@@ -19,6 +19,17 @@ PREMIUM COLLECTION (premium.py):
 VOLATILITY (volatility.py):
 - LongStraddleStrategy: Volatility breakout play
 - VIXSpikeReversionStrategy: Mean reversion on fear spikes
+
+GREEKS-BASED (greeks_based.py):
+- DeltaNeutralStrategy: Market maker delta-neutral
+- GammaScalpingStrategy: Buy gamma, scalp with hedging
+- VegaTradingStrategy: Calendar spreads for vol term structure
+
+EVENT-DRIVEN (event_driven.py):
+- EarningsStraddleStrategy: Straddle before major earnings
+- RBIPolicyStrategy: BANKNIFTY straddle before RBI MPC
+- ExpiryGammaStrategy: GEX-based expiry day trades
+- WeeklyVsMonthlyStrategy: Premium arbitrage
 
 INTRADAY (intraday.py):
 - OpeningRangeBreakoutStrategy: 9:20 AM ORB strategy
@@ -55,6 +66,19 @@ from .volatility import (
     VIXSpikeReversionStrategy,
 )
 
+from .greeks_based import (
+    DeltaNeutralStrategy,
+    GammaScalpingStrategy,
+    VegaTradingStrategy,
+)
+
+from .event_driven import (
+    EarningsStraddleStrategy,
+    RBIPolicyStrategy,
+    ExpiryGammaStrategy,
+    WeeklyVsMonthlyStrategy,
+)
+
 from .intraday import (
     OpeningRangeBreakoutStrategy,
     MomentumScalpStrategy,
@@ -82,6 +106,17 @@ STRATEGY_REGISTRY = {
     # Volatility
     'long_straddle': LongStraddleStrategy,
     'vix_spike_reversion': VIXSpikeReversionStrategy,
+    
+    # Greeks-Based
+    'delta_neutral': DeltaNeutralStrategy,
+    'gamma_scalping': GammaScalpingStrategy,
+    'vega_trading': VegaTradingStrategy,
+    
+    # Event-Driven
+    'earnings_straddle': EarningsStraddleStrategy,
+    'rbi_policy': RBIPolicyStrategy,
+    'expiry_gamma': ExpiryGammaStrategy,
+    'weekly_vs_monthly': WeeklyVsMonthlyStrategy,
     
     # Intraday
     'orb_breakout': OpeningRangeBreakoutStrategy,
@@ -131,6 +166,17 @@ __all__ = [
     # Volatility
     'LongStraddleStrategy',
     'VIXSpikeReversionStrategy',
+    
+    # Greeks-Based
+    'DeltaNeutralStrategy',
+    'GammaScalpingStrategy',
+    'VegaTradingStrategy',
+    
+    # Event-Driven
+    'EarningsStraddleStrategy',
+    'RBIPolicyStrategy',
+    'ExpiryGammaStrategy',
+    'WeeklyVsMonthlyStrategy',
     
     # Intraday
     'OpeningRangeBreakoutStrategy',

@@ -636,10 +636,19 @@ class OptionChainFetcher:
             return
         
         try:
-            # Get spot price
-            quote = self.kite.quote([f"NSE:{symbol}"])
-            spot_key = f"NSE:{symbol}"
+            # Get spot price - use correct index symbol names
+            # NSE index symbols: "NIFTY 50" for NIFTY, "NIFTY BANK" for BANKNIFTY
+            if symbol == 'NIFTY':
+                index_symbol = "NIFTY 50"
+            elif symbol == 'BANKNIFTY':
+                index_symbol = "NIFTY BANK"
+            else:
+                index_symbol = symbol
+            
+            quote = self.kite.quote([f"NSE:{index_symbol}"])
+            spot_key = f"NSE:{index_symbol}"
             if spot_key not in quote:
+                log_error(f"No quote data for {spot_key}")
                 return
             
             spot_price = quote[spot_key].get('last_price', 0)
@@ -655,6 +664,32 @@ class OptionChainFetcher:
             
             # Get current expiry (weekly)
             expiry = self._get_current_expiry()
+            
+            # Get NFO instruments for token lookup - filter by current expiry
+            nfo_instruments = self.kite.instruments("NFO")
+            
+            # Get expiry date from expiry string (e.g., "26120" -> Jan 20, 2026)
+            from datetime import datetime
+            expiry_date = None
+            try:
+                # Parse Kite expiry format (YYMDD or YYMD)
+                if len(expiry) == 5:
+                    expiry_date = datetime.strptime(f"20{expiry[:2]}-{expiry[2]}-{expiry[3:]}", "%Y-%m-%d").date()
+                elif len(expiry) == 6:
+                    expiry_date = datetime.strptime(f"20{expiry[:2]}-{expiry[2:4]}-{expiry[4:]}", "%Y-%m-%d").date()
+            except:
+                pass
+            
+            token_map = {}
+            for inst in nfo_instruments:
+                if inst['name'] == symbol and inst['instrument_type'] in ['CE', 'PE']:
+                    # Filter by expiry if available
+                    if expiry_date and inst.get('expiry') != expiry_date:
+                        continue
+                    key = f"{int(inst['strike'])}{inst['instrument_type']}"
+                    token_map[key] = inst['instrument_token']
+            
+            log_debug(f"Token map for {symbol}: {len(token_map)} tokens resolved")
             
             # Fetch quotes for ATM options
             instruments = []
@@ -702,7 +737,11 @@ class OptionChainFetcher:
                 ce_iv = calc_implied_volatility(ce_price, spot_price, strike, tte_years, RISK_FREE_RATE, True) if ce_price > 0 else 0
                 pe_iv = calc_implied_volatility(pe_price, spot_price, strike, tte_years, RISK_FREE_RATE, False) if pe_price > 0 else 0
                 
-                chain_data['strikes'][strike] = {
+                # Get instrument tokens for this strike
+                ce_token = token_map.get(f"{strike}CE", 0)
+                pe_token = token_map.get(f"{strike}PE", 0)
+                
+                chain_data['strikes'][str(strike)] = {
                     'ce_price': ce_price,
                     'pe_price': pe_price,
                     'ce_oi': ce_oi,
@@ -710,7 +749,9 @@ class OptionChainFetcher:
                     'ce_volume': ce_vol,
                     'pe_volume': pe_vol,
                     'ce_iv': ce_iv,
-                    'pe_iv': pe_iv
+                    'pe_iv': pe_iv,
+                    'ce_token': ce_token,  # Instrument token for CE
+                    'pe_token': pe_token   # Instrument token for PE
                 }
                 
                 total_call_oi += ce_oi
@@ -762,26 +803,57 @@ class OptionChainFetcher:
             log_error(f"Error fetching {symbol} chain: {e}")
     
     def _get_current_expiry(self) -> str:
-        """Get current weekly expiry string (e.g., '23JAN')"""
+        """Get current weekly expiry string from Kite instruments"""
+        if not self.kite:
+            return self._get_fallback_expiry()
+        
+        try:
+            # Get NFO instruments and find nearest NIFTY weekly expiry
+            instruments = self.kite.instruments("NFO")
+            nifty_options = [i for i in instruments 
+                           if i['name'] == 'NIFTY' and i['instrument_type'] == 'CE']
+            
+            today = datetime.now().date()
+            # Get expiries that are >= today
+            valid_expiries = sorted(set(
+                i['expiry'] for i in nifty_options 
+                if i['expiry'] >= today
+            ))
+            
+            if valid_expiries:
+                nearest_expiry = valid_expiries[0]
+                # Convert to Kite symbol format: YYMD or YYMDD
+                year = nearest_expiry.strftime('%y')
+                month = str(nearest_expiry.month)
+                day = nearest_expiry.strftime('%d')
+                return f"{year}{month}{day}"
+        except Exception as e:
+            log_error(f"Error getting expiry: {e}")
+        
+        return self._get_fallback_expiry()
+    
+    def _get_fallback_expiry(self) -> str:
+        """Fallback expiry calculation"""
         now = datetime.now()
-        # Find next Thursday
         days_until_thursday = (3 - now.weekday()) % 7
         if days_until_thursday == 0 and now.hour >= 15:
             days_until_thursday = 7
         expiry_date = now + timedelta(days=days_until_thursday)
-        return expiry_date.strftime('%d%b').upper()
+        year = expiry_date.strftime('%y')
+        month = str(expiry_date.month)
+        day = expiry_date.strftime('%d')
+        return f"{year}{month}{day}"
     
     def _get_tte_years(self, expiry_str: str) -> float:
-        """Calculate time to expiry in years"""
+        """Calculate time to expiry in years from Kite format (e.g., '26120')"""
         try:
             now = datetime.now()
-            year = now.year
-            expiry_date = datetime.strptime(f"{expiry_str}{year}", "%d%b%Y")
-            if expiry_date < now:
-                expiry_date = datetime.strptime(f"{expiry_str}{year + 1}", "%d%b%Y")
+            # Parse format: YY + M + DD (e.g., "26120" = Jan 20, 2026)
+            year = 2000 + int(expiry_str[:2])  # "26" -> 2026
+            month = int(expiry_str[2:-2])      # "1" -> 1 (or "12" for December)
+            day = int(expiry_str[-2:])         # "20" -> 20
             
-            # Add market close time (15:30)
-            expiry_date = expiry_date.replace(hour=15, minute=30)
+            expiry_date = datetime(year, month, day, 15, 30)  # Market close at 15:30
             
             delta = expiry_date - now
             return max(delta.total_seconds() / (365 * 24 * 60 * 60), 0.0001)
@@ -913,14 +985,14 @@ class FeatureCalculator:
         gap_pct = float((self.open_price - self.prev_close) / self.prev_close * 100) if self.prev_close > 0 else 0.0
         
         now = datetime.now()
-        ist_hour = (now.hour + 5) % 24
-        ist_min = now.minute + 30
-        if ist_min >= 60:
-            ist_min -= 60
-            ist_hour = (ist_hour + 1) % 24
+        # Container is already in IST, no need to convert
+        ist_hour = now.hour
+        ist_min = now.minute
         
-        mins_since_open = max(0, (ist_hour * 60 + ist_min) - 555)
-        mins_to_close = max(0, 930 - (ist_hour * 60 + ist_min))
+        # Market opens at 9:15 AM (555 minutes) and closes at 3:30 PM (930 minutes)
+        current_minutes = ist_hour * 60 + ist_min
+        mins_since_open = max(0, current_minutes - 555)
+        mins_to_close = max(0, 930 - current_minutes)
         
         # ATR calculation
         atr_14, atr_pct, atr_compression = self.atr_calc.calculate(14)
@@ -1167,6 +1239,10 @@ class FeatureEngine:
                     
                     try:
                         self.redis.setex(f"features:{token}", 60, json_dumps(fv))
+                        # Also write to symbol-keyed Redis for strategy engine
+                        symbol = 'NIFTY' if token == NIFTY_TOKEN else ('BANKNIFTY' if token == BANKNIFTY_TOKEN else None)
+                        if symbol:
+                            self.redis.setex(f"mft:features:{symbol}", 60, json_dumps(fv))
                     except:
                         pass
                 
@@ -1199,7 +1275,8 @@ class FeatureEngine:
         return self.features.get(token)
     
     def get_all_features(self) -> Dict:
-        return dict(self.features)
+        # Convert integer token keys to strings for JSON serialization
+        return {str(k): v for k, v in self.features.items()}
     
     def get_option_chain(self, symbol: str) -> Dict:
         if self.option_chain_fetcher:
@@ -1221,8 +1298,20 @@ class APIHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', len(body))
+        # CORS headers
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', '*')
         self.end_headers()
         self.wfile.write(body)
+    
+    def do_OPTIONS(self):
+        """Handle CORS preflight requests"""
+        self.send_response(200)
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', '*')
+        self.end_headers()
     
     def do_GET(self):
         if not self.engine:

@@ -4,6 +4,8 @@ MFT Trading System - Intraday Strategies
 
 - Opening Range Breakout: 9:20 AM ORB strategy
 - Momentum Scalp: Quick directional scalps
+
+Updated to match strategy_engine interface: check_entry(features, prediction)
 """
 
 from datetime import datetime, date
@@ -24,9 +26,29 @@ class OpeningRangeBreakoutStrategy(BaseStrategy):
     Popular institutional strategy in Indian markets
     """
     
-    def check_entry(self, timestamp: datetime, features: Dict,
-                   spot: float, vix: float, expiry: date) -> Optional[TradeSetup]:
+    def check_entry(self, features: Dict, prediction: Dict) -> Optional[TradeSetup]:
+        """Check for ORB entry - compatible with strategy engine interface"""
+        # Extract timestamp from features
+        timestamp = datetime.now()  # Use current time if not in features
+        
         if not self.can_trade(timestamp):
+            return None
+        
+        # Extract required data from features
+        spot = features.get('spot_price', features.get('last_price', 0))
+        vix = features.get('vix_level', 15.0)
+        
+        # Get expiry from features or default to current weekly
+        expiry_str = features.get('expiry', None)
+        if expiry_str:
+            try:
+                expiry = datetime.strptime(str(expiry_str), '%y%m%d').date() if isinstance(expiry_str, (int, str)) else expiry_str
+            except:
+                expiry = date.today()
+        else:
+            expiry = date.today()
+        
+        if spot == 0:
             return None
         
         hour = timestamp.hour
@@ -42,10 +64,19 @@ class OpeningRangeBreakoutStrategy(BaseStrategy):
         orb_high = features.get('orb_high', 0)
         orb_low = features.get('orb_low', 0)
         
+        # If no explicit ORB levels, try to calculate from OHLC
+        if orb_high == 0 or orb_low == 0:
+            ohlc = features.get('ohlc', {})
+            orb_high = ohlc.get('high', features.get('high', 0))
+            orb_low = ohlc.get('low', features.get('low', 0))
+        
         if orb_high == 0 or orb_low == 0:
             return None
         
         orb_range = orb_high - orb_low
+        if orb_range <= 0:
+            return None
+            
         breakout_buffer = self.config.get('breakout_buffer', 0.1)
         
         # Check for breakout
@@ -99,32 +130,48 @@ class OpeningRangeBreakoutStrategy(BaseStrategy):
         
         return None
     
-    def check_exit(self, position: Dict, timestamp: datetime,
-                  features: Dict, spot: float) -> Optional[str]:
+    def check_exit(self, features: Dict, position: Dict) -> Optional[str]:
         """Custom exit for ORB - look for failed breakout"""
+        if not position:
+            return None
+            
         setup = position.get('setup')
         if not setup:
             return None
         
+        timestamp = datetime.now()
+        spot = features.get('spot_price', features.get('last_price', 0))
+        
         orb_high = features.get('orb_high', 0)
         orb_low = features.get('orb_low', 0)
-        hold_minutes = (timestamp - position['entry_time']).total_seconds() / 60
+        
+        entry_time = position.get('entry_time', timestamp)
+        if isinstance(entry_time, str):
+            try:
+                entry_time = datetime.fromisoformat(entry_time)
+            except:
+                entry_time = timestamp
+        
+        hold_minutes = (timestamp - entry_time).total_seconds() / 60
         
         # Failed breakout - price came back inside ORB
-        if setup.direction == 'BULLISH' and spot < orb_high:
+        direction = setup.get('direction', setup.direction if hasattr(setup, 'direction') else 'NEUTRAL')
+        if direction == 'BULLISH' and spot < orb_high and orb_high > 0:
             return 'FAILED_BREAKOUT'
-        if setup.direction == 'BEARISH' and spot > orb_low:
+        if direction == 'BEARISH' and spot > orb_low and orb_low > 0:
             return 'FAILED_BREAKOUT'
         
         # Target hit
-        spot_change = spot - position['spot_at_entry']
-        if setup.direction == 'BULLISH' and spot_change > 50:
+        spot_at_entry = position.get('spot_at_entry', spot)
+        spot_change = spot - spot_at_entry
+        if direction == 'BULLISH' and spot_change > 50:
             return 'TARGET_HIT'
-        if setup.direction == 'BEARISH' and spot_change < -50:
+        if direction == 'BEARISH' and spot_change < -50:
             return 'TARGET_HIT'
         
         # Default checks
-        if hold_minutes >= setup.max_hold_minutes:
+        max_hold = setup.get('max_hold_minutes', 45) if isinstance(setup, dict) else getattr(setup, 'max_hold_minutes', 45)
+        if hold_minutes >= max_hold:
             return 'TIME_STOP'
         
         if timestamp.hour >= 14:  # Exit by 2 PM for ORB trades
@@ -142,9 +189,28 @@ class MomentumScalpStrategy(BaseStrategy):
     Quick target, tight stop
     """
     
-    def check_entry(self, timestamp: datetime, features: Dict,
-                   spot: float, vix: float, expiry: date) -> Optional[TradeSetup]:
+    def check_entry(self, features: Dict, prediction: Dict) -> Optional[TradeSetup]:
+        """Check for momentum scalp entry - compatible with strategy engine interface"""
+        timestamp = datetime.now()
+        
         if not self.can_trade(timestamp):
+            return None
+        
+        # Extract required data from features
+        spot = features.get('spot_price', features.get('last_price', 0))
+        vix = features.get('vix_level', 15.0)
+        
+        # Get expiry from features or default to current weekly
+        expiry_str = features.get('expiry', None)
+        if expiry_str:
+            try:
+                expiry = datetime.strptime(str(expiry_str), '%y%m%d').date() if isinstance(expiry_str, (int, str)) else expiry_str
+            except:
+                expiry = date.today()
+        else:
+            expiry = date.today()
+        
+        if spot == 0:
             return None
         
         mom_5 = features.get('momentum_5', 0)
@@ -190,37 +256,53 @@ class MomentumScalpStrategy(BaseStrategy):
             confidence=0.6
         )
     
-    def check_exit(self, position: Dict, timestamp: datetime,
-                  features: Dict, spot: float) -> Optional[str]:
+    def check_exit(self, features: Dict, position: Dict) -> Optional[str]:
         """Fast exit for scalp"""
+        if not position:
+            return None
+            
         setup = position.get('setup')
         if not setup:
             return None
         
-        hold_minutes = (timestamp - position['entry_time']).total_seconds() / 60
-        spot_change = spot - position['spot_at_entry']
+        timestamp = datetime.now()
+        spot = features.get('spot_price', features.get('last_price', 0))
+        
+        entry_time = position.get('entry_time', timestamp)
+        if isinstance(entry_time, str):
+            try:
+                entry_time = datetime.fromisoformat(entry_time)
+            except:
+                entry_time = timestamp
+        
+        hold_minutes = (timestamp - entry_time).total_seconds() / 60
+        spot_at_entry = position.get('spot_at_entry', spot)
+        spot_change = spot - spot_at_entry
+        
+        direction = setup.get('direction', setup.direction if hasattr(setup, 'direction') else 'NEUTRAL')
         
         # Quick target
-        if setup.direction == 'BULLISH' and spot_change > 30:
+        if direction == 'BULLISH' and spot_change > 30:
             return 'TARGET_HIT'
-        if setup.direction == 'BEARISH' and spot_change < -30:
+        if direction == 'BEARISH' and spot_change < -30:
             return 'TARGET_HIT'
         
         # Quick stop
-        if setup.direction == 'BULLISH' and spot_change < -20:
+        if direction == 'BULLISH' and spot_change < -20:
             return 'STOP_LOSS'
-        if setup.direction == 'BEARISH' and spot_change > 20:
+        if direction == 'BEARISH' and spot_change > 20:
             return 'STOP_LOSS'
         
         # Momentum died
         mom_5 = features.get('momentum_5', 0)
-        if setup.direction == 'BULLISH' and mom_5 < 0:
+        if direction == 'BULLISH' and mom_5 < 0:
             return 'MOMENTUM_DIED'
-        if setup.direction == 'BEARISH' and mom_5 > 0:
+        if direction == 'BEARISH' and mom_5 > 0:
             return 'MOMENTUM_DIED'
         
         # Strict time stop for scalp
-        if hold_minutes >= setup.max_hold_minutes:
+        max_hold = setup.get('max_hold_minutes', 15) if isinstance(setup, dict) else getattr(setup, 'max_hold_minutes', 15)
+        if hold_minutes >= max_hold:
             return 'TIME_STOP'
         
         return None

@@ -1,0 +1,267 @@
+# MFT Trading System - Prometheus Alerting Rules
+
+groups:
+  # =============================================================================
+  # Service Health Alerts
+  # =============================================================================
+  - name: service_health
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.job }} is down"
+          description: "{{ $labels.job }} has been unreachable for more than 30 seconds."
+
+      - alert: ServiceHighErrorRate
+        expr: |
+          rate(mft_http_errors_total[5m]) / rate(mft_http_requests_total[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High error rate on {{ $labels.service }}"
+          description: "Service {{ $labels.service }} has error rate > 5% for 2 minutes."
+
+      - alert: ServiceCriticalErrorRate
+        expr: |
+          rate(mft_http_errors_total[5m]) / rate(mft_http_requests_total[5m]) > 0.20
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical error rate on {{ $labels.service }}"
+          description: "Service {{ $labels.service }} has error rate > 20%."
+
+  # =============================================================================
+  # Latency Alerts
+  # =============================================================================
+  - name: latency
+    rules:
+      - alert: HighOrderLatency
+        expr: |
+          histogram_quantile(0.95, rate(mft_order_latency_ms_bucket[5m])) > 500
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High order latency detected"
+          description: "Order latency p95 is {{ $value }}ms, exceeding 500ms threshold."
+
+      - alert: CriticalOrderLatency
+        expr: |
+          histogram_quantile(0.95, rate(mft_order_latency_ms_bucket[5m])) > 2000
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical order latency"
+          description: "Order latency p95 is {{ $value }}ms, exceeding 2000ms threshold."
+
+      - alert: HighRequestLatency
+        expr: |
+          histogram_quantile(0.95, rate(mft_http_request_duration_ms_oms_bucket[5m])) > 200
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High HTTP request latency on {{ $labels.service }}"
+          description: "Request latency p95 is {{ $value }}ms."
+
+  # =============================================================================
+  # Trading & Risk Alerts
+  # =============================================================================
+  - name: trading
+    rules:
+      - alert: KillSwitchActivated
+        expr: mft_kill_switch_active == 1
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: "🛑 Kill Switch Activated"
+          description: "Trading kill switch has been activated. All trading halted."
+
+      - alert: DailyLossLimitWarning
+        expr: |
+          abs(mft_realized_pnl_today) / mft_daily_loss_limit > 0.8
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Approaching daily loss limit"
+          description: "Current loss is {{ printf \"%.1f\" (mul (div (abs $value) 1) 100) }}% of daily limit."
+
+      - alert: DailyLossLimitBreached
+        expr: |
+          abs(mft_realized_pnl_today) > mft_daily_loss_limit
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Daily loss limit breached"
+          description: "Daily P&L has exceeded the configured loss limit."
+
+      - alert: HighConsecutiveLosses
+        expr: mft_consecutive_losses >= 3
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Consecutive losses: {{ $value }}"
+          description: "{{ $value }} consecutive losing trades detected."
+
+      - alert: CriticalConsecutiveLosses
+        expr: mft_consecutive_losses >= 5
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical consecutive losses: {{ $value }}"
+          description: "{{ $value }} consecutive losing trades. Consider halting trading."
+
+      - alert: HighMarginUtilization
+        expr: |
+          (mft_margin_used / (mft_margin_used + mft_margin_available)) > 0.80
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High margin utilization"
+          description: "Margin utilization is {{ printf \"%.1f\" (mul $value 100) }}%."
+
+      - alert: CriticalMarginUtilization
+        expr: |
+          (mft_margin_used / (mft_margin_used + mft_margin_available)) > 0.95
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical margin utilization"
+          description: "Margin utilization is {{ printf \"%.1f\" (mul $value 100) }}%."
+
+  # =============================================================================
+  # API & Connectivity Alerts
+  # =============================================================================
+  - name: connectivity
+    rules:
+      - alert: BrokerAPIDisconnected
+        expr: mft_broker_connected == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Broker API disconnected"
+          description: "Lost connection to broker API for more than 30 seconds."
+
+      - alert: HighAPIErrorRate
+        expr: |
+          rate(mft_api_errors_total[5m]) > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High API error rate"
+          description: "API error rate is {{ printf \"%.2f\" $value }} errors/sec."
+
+      - alert: DataStale
+        expr: |
+          (time() - mft_last_tick_timestamp) > 30
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Stale market data"
+          description: "No tick data received for {{ printf \"%.0f\" $value }} seconds."
+
+      - alert: DataVeryStaleDuringMarketHours
+        expr: |
+          (time() - mft_last_tick_timestamp) > 120
+          and hour() >= 3 and hour() < 10
+        for: 0s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical: No market data"
+          description: "No tick data for {{ printf \"%.0f\" $value }} seconds during market hours."
+
+  # =============================================================================
+  # Order Execution Alerts
+  # =============================================================================
+  - name: execution
+    rules:
+      - alert: HighSlippage
+        expr: |
+          histogram_quantile(0.95, rate(mft_slippage_percent_bucket[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High slippage detected"
+          description: "Slippage p95 is {{ printf \"%.2f\" $value }}%, exceeding 0.1% threshold."
+
+      - alert: OrderRejectionSpike
+        expr: |
+          rate(mft_orders_rejected_total[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Order rejection spike"
+          description: "Order rejection rate is {{ printf \"%.2f\" (mul $value 60) }}/min."
+
+      - alert: LowFillRate
+        expr: |
+          (rate(mft_trades_total[10m]) / rate(mft_orders_total[10m])) < 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low order fill rate"
+          description: "Fill rate is {{ printf \"%.1f\" (mul $value 100) }}%."
+
+  # =============================================================================
+  # System Resource Alerts
+  # =============================================================================
+  - name: resources
+    rules:
+      - alert: HighQueueDepth
+        expr: mft_order_queue_depth > 100
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High order queue depth"
+          description: "Order queue has {{ $value }} pending items."
+
+      - alert: CriticalQueueDepth
+        expr: mft_order_queue_depth > 500
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical order queue depth"
+          description: "Order queue has {{ $value }} pending items. System may be overloaded."
+
+      - alert: HighMemoryUsage
+        expr: |
+          process_resident_memory_bytes / 1024 / 1024 > 512
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage on {{ $labels.job }}"
+          description: "Memory usage is {{ printf \"%.0f\" $value }}MB."
+
+      - alert: ServiceRestartDetected
+        expr: |
+          changes(process_start_time_seconds[10m]) > 0
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Service {{ $labels.job }} restarted"
+          description: "Service restart detected in the last 10 minutes."
+

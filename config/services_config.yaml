@@ -1,0 +1,424 @@
+# =============================================================================
+# MFT Trading System - Services Configuration
+# =============================================================================
+# This file contains configuration for all MFT microservices.
+# Database/Redis credentials should be in credentials.yaml
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Database Configuration
+# -----------------------------------------------------------------------------
+database:
+  # TimescaleDB (primary for time-series and trading data)
+  timescale:
+    host: "${DB_HOST:-timescale-primary}"
+    port: ${DB_PORT:-5432}
+    name: "${DB_NAME:-mft_trading}"
+    # Credentials from env vars or credentials.yaml
+    user: "${DB_USER:-mft_user}"
+    
+    # Connection pool
+    pool:
+      min_size: 5
+      max_size: 50
+      connect_timeout_ms: 5000
+      query_timeout_ms: 30000
+      idle_timeout_ms: 60000
+    
+    # Reconnection
+    auto_reconnect: true
+    reconnect_delay_ms: 1000
+    max_reconnect_attempts: 10
+
+  # PostgreSQL (if separate from TimescaleDB)
+  postgresql:
+    host: "${POSTGRES_HOST:-postgres-primary}"
+    port: ${POSTGRES_PORT:-5432}
+    name: "${POSTGRES_DB:-mft_trading}"
+    user: "${POSTGRES_USER:-mft_user}"
+    
+    pool:
+      min_size: 5
+      max_size: 20
+      connect_timeout_ms: 5000
+
+# -----------------------------------------------------------------------------
+# Redis Configuration
+# -----------------------------------------------------------------------------
+redis:
+  host: "${REDIS_HOST:-redis-master}"
+  port: ${REDIS_PORT:-6379}
+  database: 0
+  
+  # Stream names
+  streams:
+    signals: "mft:signals"
+    features: "mft:features"
+    order_updates: "mft:order_updates"
+    executions: "mft:executions"
+    market_data: "mft:market_data"
+    positions: "mft:positions"
+  
+  # Key prefixes
+  keys:
+    features_current: "mft:features:current"
+    prediction_current: "mft:prediction:current"
+    positions: "mft:positions"
+    orders: "mft:orders"
+    killswitch: "mft:killswitch"
+
+# -----------------------------------------------------------------------------
+# Service Definitions
+# -----------------------------------------------------------------------------
+services:
+  # Market Data Gateway
+  market_data_gateway:
+    name: "mft-market-data"
+    host: "0.0.0.0"
+    port: 8001
+    worker_threads: 2
+    health_check_interval_ms: 5000
+  
+  # Order Book Service
+  order_book:
+    name: "mft-orderbook"
+    host: "0.0.0.0"
+    port: 8002
+    worker_threads: 2
+    health_check_interval_ms: 5000
+  
+  # Feature Engine
+  feature_engine:
+    name: "mft-features"
+    host: "0.0.0.0"
+    port: 8003
+    worker_threads: 4
+    health_check_interval_ms: 5000
+  
+  # Prediction Engine (port 8004)
+  prediction:
+    name: "mft-prediction"
+    host: "0.0.0.0"
+    port: 8004
+    worker_threads: 2
+    health_check_interval_ms: 5000
+  
+  # Strategy Engine (port 8005)
+  strategy_engine:
+    name: "mft-strategy"
+    host: "0.0.0.0"
+    port: 8005
+    worker_threads: 2
+    health_check_interval_ms: 5000
+  
+  # Simulator Engine (port 8006)
+  simulator_engine:
+    name: "mft-simulator"
+    host: "0.0.0.0"
+    port: 8006
+    worker_threads: 2
+    health_check_interval_ms: 5000
+  
+  # Risk Engine
+  risk_engine:
+    name: "mft-risk"
+    host: "0.0.0.0"
+    port: 8007
+    worker_threads: 4
+    health_check_interval_ms: 5000
+  
+  # Order Management Service (OMS)
+  oms:
+    name: "mft-oms"
+    version: "1.0.0"
+    host: "0.0.0.0"
+    port: 8008
+    worker_threads: 4
+    health_check_interval_ms: 5000
+    max_requests_per_second: 100
+  
+  # Position Sizing Service
+  position_sizing:
+    name: "mft-position-sizing"
+    version: "1.0.0"
+    host: "0.0.0.0"
+    port: 8009
+    worker_threads: 2
+    health_check_interval_ms: 5000
+  
+  # Broker Adapter Service
+  broker_adapter:
+    name: "mft-broker-adapter"
+    version: "1.0.0"
+    host: "0.0.0.0"
+    port: 8010
+    worker_threads: 2
+    health_check_interval_ms: 10000
+  
+  # Monitoring Service
+  monitoring:
+    name: "mft-monitoring"
+    host: "0.0.0.0"
+    port: 8011
+    worker_threads: 2
+    health_check_interval_ms: 10000
+
+# -----------------------------------------------------------------------------
+# Execution Algorithm Configuration
+# -----------------------------------------------------------------------------
+execution:
+  # Default algorithm: AGGRESSIVE, PASSIVE, SMART
+  default_algo: "SMART"
+  
+  # Aggressive algorithm (for exits/emergencies)
+  aggressive:
+    cross_spread: true               # Allow crossing the spread
+    max_spread_ticks: 10             # Max spread to cross (in ticks)
+    use_market_orders: false         # Use market orders (NOT recommended)
+  
+  # Passive algorithm (for entries)
+  passive:
+    post_at_mid: true                # Post at mid-price initially
+    wait_seconds: 5                  # Wait time before improving price
+    improvement_ticks: 1             # Ticks to improve each round
+    max_improvements: 5              # Max price improvements allowed
+    price_move_threshold: 0.002      # Cancel if price moves 0.2% away
+  
+  # Smart algorithm (adaptive)
+  smart:
+    spread_threshold_bps: 50         # Spread above this -> turn aggressive
+    urgency_threshold_sec: 10        # Time left threshold -> turn aggressive
+    volume_threshold: 0.10           # Order > 10% of volume -> aggressive
+    adapt_to_fills: true             # Speed up if getting partial fills
+
+# -----------------------------------------------------------------------------
+# Slippage Estimation
+# -----------------------------------------------------------------------------
+slippage_estimation:
+  abort_multiplier: 2.0              # Abort if slippage > 2x estimate
+  base_estimate_bps: 5.0             # Base slippage estimate (0.05%)
+  spread_factor: 0.5                 # 50% of spread as slippage cost
+  volume_impact_factor: 0.01         # Impact per 1% of volume
+
+# -----------------------------------------------------------------------------
+# Audit Trail
+# -----------------------------------------------------------------------------
+audit:
+  enabled: true
+  flush_interval_ms: 1000
+  max_cache_size: 10000
+  persist_to_db: true
+
+# -----------------------------------------------------------------------------
+# Rate Limiting
+# -----------------------------------------------------------------------------
+rate_limits:
+  # Broker API limits (Zerodha Kite)
+  broker:
+    requests_per_second: 3
+    requests_per_minute: 180
+    order_requests_per_second: 10
+  
+  # Internal API limits
+  internal:
+    requests_per_second: 100
+    requests_per_minute: 6000
+
+# -----------------------------------------------------------------------------
+# Monitoring & Metrics
+# -----------------------------------------------------------------------------
+monitoring:
+  # Prometheus metrics
+  prometheus:
+    enabled: true
+    port: 9090
+    scrape_interval_seconds: 15
+  
+  # Grafana
+  grafana:
+    enabled: true
+    port: 3000
+  
+  # Metrics publishing
+  publish_interval_seconds: 5
+  
+  # Latency thresholds (microseconds)
+  latency_thresholds:
+    warn_us: 100000                  # 100ms
+    critical_us: 500000              # 500ms
+  
+  # Health check defaults
+  health_check_interval_ms: 5000
+  health_check_timeout_ms: 3000
+
+# -----------------------------------------------------------------------------
+# Monitoring Service
+# -----------------------------------------------------------------------------
+monitoring_service:
+  name: "mft-monitoring"
+  host: "0.0.0.0"
+  port: 8011
+  
+  # Alert aggregation
+  max_recent_alerts: 100
+  
+  # Alert throttling
+  throttle_seconds: 60
+  max_alerts_per_minute: 10
+  
+  # Telegram notification settings (credentials in credentials.yaml)
+  telegram:
+    enabled: true
+    max_messages_per_minute: 20
+    max_retries: 3
+    request_timeout_ms: 10000
+
+# -----------------------------------------------------------------------------
+# External Data Service
+# -----------------------------------------------------------------------------
+external_data_service:
+  name: "mft-external-data"
+  host: "0.0.0.0"
+  port: 8012
+  
+  # Cache TTLs (seconds)
+  cache:
+    option_chain_ttl: 60       # 1 minute
+    fii_dii_ttl: 300           # 5 minutes
+    calendar_ttl: 3600         # 1 hour
+    market_status_ttl: 30      # 30 seconds
+  
+  # NSE scraper settings
+  nse_scraper:
+    request_timeout_seconds: 30
+    cookie_refresh_interval_seconds: 300
+    max_retries: 3
+  
+  # Supported symbols for option chain
+  supported_symbols:
+    - NIFTY
+    - BANKNIFTY
+    - FINNIFTY
+    - NIFTYIT
+
+# =============================================================================
+# TESTING INFRASTRUCTURE
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Backtest Service
+# -----------------------------------------------------------------------------
+backtest_service:
+  name: "mft-backtest"
+  host: "0.0.0.0"
+  port: 8013
+  
+  # Concurrent backtests
+  max_concurrent: 4
+  
+  # Default parameters
+  defaults:
+    initial_capital: 1000000
+    slippage_bps: 2.0
+    commission_per_trade: 20.0
+    commission_pct: 0.0003
+  
+  # Job retention (hours)
+  job_retention_hours: 24
+
+# -----------------------------------------------------------------------------
+# Paper Trading Configuration
+# -----------------------------------------------------------------------------
+paper_trading:
+  # Execution simulation
+  slippage_mean_bps: 2.0
+  slippage_std_bps: 1.0
+  max_slippage_bps: 10.0
+  
+  # Fill simulation
+  fill_rate: 0.95
+  partial_fill_prob: 0.10
+  min_fill_delay_ms: 50
+  max_fill_delay_ms: 500
+  
+  # Market impact
+  market_impact_threshold: 1000
+  market_impact_factor: 0.001
+  
+  # Portfolio
+  initial_capital: 1000000
+  brokerage_per_trade: 20.0
+  brokerage_percent: 0.0003
+
+# -----------------------------------------------------------------------------
+# Market Simulator Configuration
+# -----------------------------------------------------------------------------
+market_simulator:
+  # Default scenario
+  default_scenario: "normal"
+  
+  # Speed
+  default_speed: 1.0
+  interval_seconds: 5
+  
+  # Scenarios
+  scenarios:
+    normal:
+      annual_drift: 0.10
+      annual_volatility: 0.15
+      vix_base: 14.0
+    volatile:
+      annual_drift: 0.0
+      annual_volatility: 0.35
+      vix_base: 22.0
+    crash:
+      annual_drift: -0.80
+      annual_volatility: 0.50
+      vix_base: 35.0
+
+# -----------------------------------------------------------------------------
+# Data Replay Configuration
+# -----------------------------------------------------------------------------
+replay:
+  # Data source: timescaledb, csv, parquet
+  source: "timescaledb"
+  
+  # Default date range (can be overridden via CLI)
+  default_days_back: 7
+  
+  # Speed control (1 = real-time, 10 = 10x, 0 = max speed)
+  default_speed: 1.0
+  
+  # Default symbols
+  default_symbols:
+    - NIFTY
+    - BANKNIFTY
+  
+  # Data interval
+  interval: "5minute"
+  
+  # Redis streams to publish to
+  streams:
+    tick: "mft:ticks"
+    depth: "mft:depth"
+    trade: "mft:trades"
+  
+  # Performance settings
+  performance:
+    batch_size: 100
+    prefetch_size: 10000
+    max_stream_length: 100000
+  
+  # Trading hours filter (IST)
+  trading_hours:
+    start: "09:15"
+    end: "15:30"
+    filter_outside_hours: true
+  
+  # Instrument tokens (Zerodha)
+  instrument_tokens:
+    NIFTY: 256265
+    BANKNIFTY: 260105
+    VIX: 264969
+    FINNIFTY: 257801
+

@@ -32,6 +32,7 @@ from pathlib import Path
 
 import numpy as np
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import uvicorn
 
@@ -341,6 +342,56 @@ class PredictionEngine:
         """Update feature buffer with new tick"""
         self.feature_buffer.add(tick)
     
+    async def _get_features_from_redis(self) -> Optional[np.ndarray]:
+        """Get features from Redis (computed by feature-engine)"""
+        if self.redis_client is None:
+            return None
+        
+        try:
+            # Read features from feature-engine's Redis key
+            features_json = await self.redis_client.get('mft:features:NIFTY')
+            if features_json is None:
+                return None
+            
+            features = json.loads(features_json)
+            
+            # Check if features are valid
+            if not features.get('is_valid', False):
+                return None
+            
+            # Extract feature values to match model input
+            # These should match the training feature order
+            feature_values = [
+                features.get('momentum_5', 0),
+                features.get('momentum_10', 0),
+                features.get('momentum_20', 0),
+                features.get('vwap_deviation', 0),
+                features.get('atr_14', 0),
+                features.get('atr_pct', 0),
+                features.get('atr_compression', 1.0),
+                features.get('vix_level', 15),
+                features.get('vix_change_5m', 0),
+                features.get('vix_change_15m', 0),
+                features.get('day_range_pct', 0),
+                0,  # body_pct placeholder
+                0,  # upper_wick placeholder
+                0,  # lower_wick placeholder
+                features.get('position_in_range', 0.5),
+                features.get('gap_size', 0),
+                1.0,  # vol_ratio placeholder
+                features.get('cumulative_delta', 0),
+                features.get('minutes_since_open', 0),
+                features.get('day_of_week', 0),
+                features.get('atm_iv', 15),
+                features.get('pcr_oi', 1.0),
+            ]
+            
+            return np.array(feature_values, dtype=np.float32)
+            
+        except Exception as e:
+            logger.warning(f"Failed to get features from Redis: {e}")
+            return None
+    
     async def predict(self, features: Dict = None) -> Prediction:
         """
         Generate prediction from current features.
@@ -369,8 +420,12 @@ class PredictionEngine:
             self.last_prediction = prediction
             return prediction
         
-        # Get features from buffer
-        feature_array = self.feature_buffer.get_features()
+        # Try to get features from Redis (from feature-engine)
+        feature_array = await self._get_features_from_redis()
+        
+        # Fallback to local buffer if Redis features not available
+        if feature_array is None:
+            feature_array = self.feature_buffer.get_features()
         
         if feature_array is None:
             prediction = Prediction(
@@ -430,22 +485,72 @@ class PredictionEngine:
         return prediction
     
     def _predict_regime(self, features: np.ndarray) -> tuple:
-        """Predict market regime"""
+        """Predict market regime using multiple signals"""
         regime_names = ['TRENDING_UP', 'TRENDING_DOWN', 'RANGE_BOUND', 'VOLATILE_CHOPPY']
         
         if self.regime_model is None:
-            # Fallback: use simple rules
-            momentum = features[0]  # momentum_5
-            atr_pct = features[5]   # atr_pct
+            # Fallback: use simple rules based on REALISTIC thresholds
+            # NOTE: momentum values are in percentage (e.g., 1.5 = 1.5% move)
+            momentum_5 = features[0]    # momentum_5 (% move over 5 periods)
+            momentum_10 = features[1]   # momentum_10
+            momentum_20 = features[2]   # momentum_20
+            vwap_dev = features[3]      # vwap_deviation (% deviation from VWAP)
+            atr_pct = features[5]       # atr_pct
+            pos_in_range = features[14] # position_in_range (0 = day low, 1 = day high)
             
-            if momentum > 0.3:
-                return MarketRegime.TRENDING_UP.value, {'TRENDING_UP': 0.6, 'RANGE_BOUND': 0.4}
-            elif momentum < -0.3:
-                return MarketRegime.TRENDING_DOWN.value, {'TRENDING_DOWN': 0.6, 'RANGE_BOUND': 0.4}
-            elif atr_pct > 1.5:
-                return MarketRegime.VOLATILE_CHOPPY.value, {'VOLATILE_CHOPPY': 0.6}
-            else:
-                return MarketRegime.RANGE_BOUND.value, {'RANGE_BOUND': 0.7}
+            # ============================================================
+            # TREND DETECTION using multiple signals
+            # ============================================================
+            bullish_signals = 0
+            bearish_signals = 0
+            
+            # Signal 1: Momentum direction (any timeframe > 0.5%)
+            if momentum_5 > 0.5 or momentum_10 > 0.5 or momentum_20 > 0.5:
+                bullish_signals += 1
+            if momentum_5 < -0.5 or momentum_10 < -0.5 or momentum_20 < -0.5:
+                bearish_signals += 1
+            
+            # Signal 2: Position in day's range
+            if pos_in_range > 0.7:  # Near day's HIGH
+                bullish_signals += 1
+            if pos_in_range < 0.3:  # Near day's LOW
+                bearish_signals += 1
+            
+            # Signal 3: VWAP deviation
+            if vwap_dev > 0.3:  # Trading above VWAP
+                bullish_signals += 1
+            if vwap_dev < -0.3:  # Trading below VWAP
+                bearish_signals += 1
+            
+            # Signal 4: Strong momentum (> 1%)
+            avg_momentum = (momentum_5 + momentum_10 + momentum_20) / 3
+            if avg_momentum > 1.0:
+                bullish_signals += 2  # Strong signal
+            if avg_momentum < -1.0:
+                bearish_signals += 2  # Strong signal
+            
+            # ============================================================
+            # REGIME DECISION
+            # ============================================================
+            
+            # TRENDING UP: Multiple bullish signals
+            if bullish_signals >= 2 and bearish_signals < 1:
+                conf = min(0.90, 0.6 + bullish_signals * 0.1)
+                logger.info(f"REGIME: TRENDING_UP (signals: {bullish_signals}, pos_range: {pos_in_range:.2f})")
+                return MarketRegime.TRENDING_UP.value, {'TRENDING_UP': conf, 'RANGE_BOUND': 1-conf}
+            
+            # TRENDING DOWN: Multiple bearish signals
+            if bearish_signals >= 2 and bullish_signals < 1:
+                conf = min(0.90, 0.6 + bearish_signals * 0.1)
+                logger.info(f"REGIME: TRENDING_DOWN (signals: {bearish_signals}, pos_range: {pos_in_range:.2f})")
+                return MarketRegime.TRENDING_DOWN.value, {'TRENDING_DOWN': conf, 'RANGE_BOUND': 1-conf}
+            
+            # VOLATILE: Mixed strong signals or extreme range
+            if (bullish_signals >= 1 and bearish_signals >= 1) or atr_pct > 2.0:
+                return MarketRegime.VOLATILE_CHOPPY.value, {'VOLATILE_CHOPPY': 0.7, 'RANGE_BOUND': 0.3}
+            
+            # DEFAULT: Range bound
+            return MarketRegime.RANGE_BOUND.value, {'RANGE_BOUND': 0.7, 'TRENDING_UP': 0.15, 'TRENDING_DOWN': 0.15}
         
         # ONNX inference
         if hasattr(self.regime_model, 'run'):
@@ -501,11 +606,12 @@ class PredictionEngine:
                 return Direction.NEUTRAL.value, confidence, direction_proba
     
     async def _publish_prediction(self, prediction: Prediction):
-        """Publish prediction to Redis stream"""
+        """Publish prediction to Redis stream and key"""
         if self.redis_client is None:
             return
         
         try:
+            # Publish to stream (for historical data)
             await self.redis_client.xadd(
                 'mft:predictions',
                 {
@@ -517,6 +623,23 @@ class PredictionEngine:
                     'tradeable': str(prediction.tradeable)
                 },
                 maxlen=10000
+            )
+            
+            # Also store as simple key for strategy engine to read
+            prediction_data = {
+                'timestamp': prediction.timestamp,
+                'instrument': prediction.instrument,
+                'regime': prediction.regime,
+                'direction': prediction.direction,
+                'confidence': prediction.confidence,
+                'tradeable': prediction.tradeable,
+                'regime_proba': prediction.regime_proba,
+                'direction_proba': prediction.direction_proba
+            }
+            await self.redis_client.set(
+                f'mft:predictions:{prediction.instrument}',
+                json.dumps(prediction_data),
+                ex=60  # Expire after 60 seconds if not updated
             )
         except Exception as e:
             logger.warning(f"Failed to publish prediction: {e}")
@@ -535,12 +658,36 @@ class PredictionEngine:
 
 # FastAPI Application
 app = FastAPI(title="MFT Prediction Engine", version="1.0.0")
+
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 engine = PredictionEngine()
+
+
+async def prediction_loop():
+    """Background loop to continuously generate predictions"""
+    while True:
+        try:
+            if engine.is_trading_time():
+                await engine.predict()  # This also publishes to Redis
+        except Exception as e:
+            logger.warning(f"Prediction loop error: {e}")
+        await asyncio.sleep(1)  # Generate predictions every second
 
 
 @app.on_event("startup")
 async def startup():
     await engine.initialize()
+    # Start background prediction loop
+    asyncio.create_task(prediction_loop())
+    logger.info("Started background prediction loop")
 
 
 @app.get("/health")
@@ -552,6 +699,21 @@ async def health():
         "predictions_made": engine.prediction_count,
         "model_loaded": engine.regime_model is not None
     }
+
+
+@app.get("/predict")
+async def predict():
+    """Get latest prediction (UI endpoint)"""
+    prediction = await engine.predict()
+    result = asdict(prediction)
+    # Add UI-friendly fields
+    result['market_regime'] = result.get('regime', 'UNKNOWN')
+    result['direction_bias'] = result.get('direction', 0)
+    result['regime_confidence'] = result.get('regime_proba', {}).get(result.get('regime', 'UNKNOWN'), 0)
+    # direction_proba is a dict like {'UP': 0.7, 'DOWN': 0.3}
+    dir_proba = result.get('direction_proba', {})
+    result['direction_confidence'] = max(dir_proba.values()) if dir_proba else 0.5
+    return result
 
 
 @app.get("/prediction/{instrument}")

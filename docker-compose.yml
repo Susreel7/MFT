@@ -52,6 +52,14 @@ volumes:
       - "com.mft.volume=postgres"
       - "com.mft.description=PostgreSQL primary data"
 
+  # Traefik data (certificates, etc.)
+  mft_traefik_data:
+    driver: local
+    name: mft_traefik_data
+    labels:
+      - "com.mft.volume=traefik"
+      - "com.mft.description=Traefik certificates and state"
+
   # PostgreSQL standby data
   mft_postgres_standby_data:
     driver: local
@@ -125,6 +133,68 @@ volumes:
 # SERVICES
 # =============================================================================
 services:
+
+  # ===========================================================================
+  # API GATEWAY (Traefik)
+  # ===========================================================================
+  
+  traefik:
+    image: traefik:v3.0
+    container_name: mft-traefik
+    hostname: traefik
+    restart: unless-stopped
+    networks:
+      - mft_external
+      - mft_internal
+    ports:
+      # HTTP - port 80 blocked on Windows, using 8880
+      - "${HTTP_PORT:-8880}:80"
+      # HTTPS
+      - "${HTTPS_PORT:-8443}:443"
+      # Traefik API/Dashboard
+      - "8084:8080"
+      # Metrics (Prometheus)
+      - "8085:8082"
+    volumes:
+      # Docker socket for service discovery
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Configuration files
+      - ./docker/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./docker/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+      # Certificates storage
+      - mft_traefik_data:/etc/traefik/acme
+      # Logs
+      - mft_logs:/var/log/traefik
+    environment:
+      # ACME email for Let's Encrypt
+      ACME_EMAIL: ${ACME_EMAIL:-admin@mft.local}
+      # Dashboard credentials (generate with: htpasswd -nb admin password)
+      TRAEFIK_DASHBOARD_USER: ${TRAEFIK_DASHBOARD_USER:-admin}
+      TRAEFIK_DASHBOARD_PASSWORD: ${TRAEFIK_DASHBOARD_PASSWORD:-mft_admin_password}
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.mft.service=gateway"
+      - "com.mft.component=traefik"
+      - "com.mft.version=3.0"
+      # Traefik self-routing for dashboard
+      - "traefik.enable=true"
+      - "traefik.http.routers.traefik.rule=Host(`traefik.mft.local`)"
+      - "traefik.http.routers.traefik.entrypoints=dashboard"
+      - "traefik.http.routers.traefik.service=api@internal"
+      - "traefik.http.routers.traefik.middlewares=dashboard-auth@file"
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
 
   # ===========================================================================
   # POSTGRESQL CLUSTER (Transactional Data)
@@ -321,6 +391,8 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
       CONFIG_FILE: /usr/local/etc/redis/redis.conf
       ALERT_WEBHOOK: ${ALERT_WEBHOOK:-}
+      # Timezone (IST for market hours)
+      TZ: Asia/Kolkata
     healthcheck:
       test: ["CMD", "/scripts/healthcheck.sh"]
       interval: 5s
@@ -737,7 +809,11 @@ services:
       DEFAULT_INSTRUMENTS: ${DEFAULT_INSTRUMENTS:-256265,260105}
       
       # Operating mode: auto, realtime, historical, simulation
-      OPERATING_MODE: ${OPERATING_MODE:-auto}
+      # Set to 'realtime' to force real Kite WebSocket connection
+      OPERATING_MODE: ${OPERATING_MODE:-realtime}
+      
+      # Timezone (IST for market hours)
+      TZ: Asia/Kolkata
     depends_on:
       redis-master:
         condition: service_healthy
@@ -751,6 +827,15 @@ services:
       - "com.mft.service=market-data"
       - "com.mft.component=gateway"
       - "com.mft.version=1.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.market-data.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/market-data`)"
+      - "traefik.http.routers.market-data.entrypoints=websecure,internal"
+      - "traefik.http.routers.market-data.middlewares=strip-api-prefix@file,rate-limit-market-data@file,circuit-breaker-default@file"
+      - "traefik.http.routers.market-data.tls=true"
+      - "traefik.http.services.market-data.loadbalancer.server.port=8001"
+      - "traefik.http.services.market-data.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.market-data.loadbalancer.healthcheck.interval=10s"
     deploy:
       resources:
         limits:
@@ -761,13 +846,16 @@ services:
           memory: 256M
 
   # -------------------------------------------------------------------------
-  # Order Book Service - L2 Order Books with Real-time Metrics
+  # Order Book Service - L2 Order Books with Real-time VWAP & Metrics
+  # -------------------------------------------------------------------------
+  # Enhanced with Numba JIT for performance-critical calculations
+  # Port: 8011
   # -------------------------------------------------------------------------
   orderbook-service:
     build:
-      context: ./docker/services/orderbook
-      dockerfile: Dockerfile.python
-    image: mft/orderbook-service-py:latest
+      context: .
+      dockerfile: docker/services/orderbook/Dockerfile
+    image: mft/orderbook-service:latest
     container_name: mft-orderbook-service
     hostname: orderbook-service
     restart: unless-stopped
@@ -775,47 +863,54 @@ services:
       - mft_internal
       - mft_external
     ports:
-      - "8002:8002"
+      - "8011:8011"
     volumes:
       - ./config:/app/config:ro
-      - mft_logs:/var/log/mft
+      - mft_logs:/app/logs
     environment:
-      # HTTP Server
-      ORDERBOOK_HOST: "0.0.0.0"
-      ORDERBOOK_PORT: 8002
-      
       # Redis connection
-      REDIS_HOST: redis-master
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
+      REDIS_HOST: ${REDIS_HOST:-redis-master}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       
-      # Stream configuration
-      TICK_STREAM: "mft:ticks"
-      DEPTH_STREAM: "mft:depth"
-      
-      # Logging
+      # API settings
+      API_PORT: 8011
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      
+      # VWAP calculation window (minutes)
+      VWAP_WINDOW_MINUTES: ${VWAP_WINDOW_MINUTES:-5}
     depends_on:
       redis-master:
         condition: service_healthy
+      market-data-gateway:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8011/health"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 15s
     labels:
       - "com.mft.service=orderbook"
-      - "com.mft.component=service"
-      - "com.mft.version=1.0.0"
+      - "com.mft.component=data"
+      - "com.mft.version=2.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.orderbook.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/orderbook`)"
+      - "traefik.http.routers.orderbook.entrypoints=websecure,internal"
+      - "traefik.http.routers.orderbook.middlewares=strip-api-prefix@file,rate-limit-default@file,circuit-breaker-default@file"
+      - "traefik.http.routers.orderbook.tls=true"
+      - "traefik.http.services.orderbook.loadbalancer.server.port=8011"
+      - "traefik.http.services.orderbook.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.orderbook.loadbalancer.healthcheck.interval=10s"
     deploy:
       resources:
         limits:
-          cpus: '1'
-          memory: 512M
+          cpus: '2'
+          memory: 1G
         reservations:
-          cpus: '0.25'
-          memory: 128M
+          cpus: '0.5'
+          memory: 256M
 
   # -------------------------------------------------------------------------
   # Feature Engine Service - Real-time feature calculation
@@ -835,6 +930,7 @@ services:
       - "8003:8003"
     volumes:
       - mft_logs:/app/logs
+      - ./config/credentials.yaml:/app/config/credentials.yaml:ro
     environment:
       # Redis connection
       REDIS_HOST: redis-master
@@ -852,6 +948,9 @@ services:
       # API settings
       API_PORT: 8003
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      
+      # Timezone (IST for market hours)
+      TZ: Asia/Kolkata
     depends_on:
       redis-master:
         condition: service_healthy
@@ -864,6 +963,15 @@ services:
     labels:
       - "com.mft.service=feature-engine"
       - "com.mft.impl=python"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.feature-engine.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/features`)"
+      - "traefik.http.routers.feature-engine.entrypoints=websecure,internal"
+      - "traefik.http.routers.feature-engine.middlewares=strip-api-prefix@file,rate-limit-default@file,circuit-breaker-default@file"
+      - "traefik.http.routers.feature-engine.tls=true"
+      - "traefik.http.services.feature-engine.loadbalancer.server.port=8003"
+      - "traefik.http.services.feature-engine.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.feature-engine.loadbalancer.healthcheck.interval=10s"
     deploy:
       resources:
         limits:
@@ -907,6 +1015,9 @@ services:
       # Prediction settings
       CONFIDENCE_THRESHOLD: "0.65"
       
+      # Timezone
+      TZ: Asia/Kolkata
+      
       # API settings
       PORT: 8004
       HOST: 0.0.0.0
@@ -924,6 +1035,15 @@ services:
       - "com.mft.service=prediction-engine"
       - "com.mft.component=ml"
       - "com.mft.version=1.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.prediction-engine.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/predictions`)"
+      - "traefik.http.routers.prediction-engine.entrypoints=websecure,internal"
+      - "traefik.http.routers.prediction-engine.middlewares=strip-api-prefix@file,rate-limit-default@file,circuit-breaker-ml@file"
+      - "traefik.http.routers.prediction-engine.tls=true"
+      - "traefik.http.services.prediction-engine.loadbalancer.server.port=8004"
+      - "traefik.http.services.prediction-engine.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.prediction-engine.loadbalancer.healthcheck.interval=10s"
     deploy:
       resources:
         limits:
@@ -935,6 +1055,8 @@ services:
 
   # -------------------------------------------------------------------------
   # Strategy Engine Service - Trade signal generation
+  # -------------------------------------------------------------------------
+  # Enhanced with exit signal consumer from Position Monitor for sub-100ms exits
   # -------------------------------------------------------------------------
   strategy-engine:
     build:
@@ -948,25 +1070,47 @@ services:
       - mft_internal
       - mft_external
     ports:
-      - "8010:8005"
+      # Port 8005 may be blocked, using 8015
+      - "${STRATEGY_PORT:-8015}:8005"
     volumes:
       - mft_logs:/app/logs
+      - ./config:/app/config:ro
     environment:
       # Redis connection
-      REDIS_HOST: redis-master
-      REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
+      REDIS_HOST: ${REDIS_HOST:-redis-master}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      
+      # TimescaleDB connection (for trade persistence)
+      TIMESCALE_HOST: timescale-primary
+      TIMESCALE_PORT: 5432
+      TIMESCALE_DB: mft_timeseries
+      TIMESCALE_USER: mft_admin
+      TIMESCALE_PASSWORD: ${TIMESCALE_PASSWORD:-timescale_secure_password}
+      
+      # Market Data Gateway URL (for option subscription)
+      MARKET_DATA_GATEWAY_URL: ${MARKET_DATA_GATEWAY_URL:-http://market-data-gateway:8001}
+      
+      # Scalping Mode Settings
+      SCALPING_MODE: ${SCALPING_MODE:-true}
+      PAPER_TRADING: ${PAPER_TRADING:-true}
+      ACCOUNT_CAPITAL: ${ACCOUNT_CAPITAL:-100000}
       
       # API settings
       PORT: 8005
       HOST: 0.0.0.0
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      
+      # Timezone (IST for market hours)
+      TZ: Asia/Kolkata
     depends_on:
       redis-master:
         condition: service_healthy
       feature-engine:
         condition: service_healthy
       prediction-engine:
+        condition: service_healthy
+      timescale-primary:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8005/health"]
@@ -977,7 +1121,88 @@ services:
     labels:
       - "com.mft.service=strategy-engine"
       - "com.mft.component=trading"
+      - "com.mft.version=2.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.strategy-engine.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/strategies`)"
+      - "traefik.http.routers.strategy-engine.entrypoints=websecure,internal"
+      - "traefik.http.routers.strategy-engine.middlewares=strip-api-prefix@file,rate-limit-trading@file,circuit-breaker-default@file,api-auth@file"
+      - "traefik.http.routers.strategy-engine.tls=true"
+      - "traefik.http.services.strategy-engine.loadbalancer.server.port=8005"
+      - "traefik.http.services.strategy-engine.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.strategy-engine.loadbalancer.healthcheck.interval=10s"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+  # -------------------------------------------------------------------------
+  # Risk Engine Service - Unified Risk Management
+  # Combines: Pre-Trade Validation, Position Monitor, Kill Switches, Telegram
+  # -------------------------------------------------------------------------
+  risk-engine:
+    build:
+      context: ./docker/services/risk-engine
+      dockerfile: Dockerfile
+    image: mft/risk-engine:latest
+    container_name: mft-risk-engine
+    hostname: risk-engine
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8007:8007"
+    volumes:
+      - mft_logs:/app/logs
+      - ./config:/app/config:ro
+    environment:
+      # Configs loaded from /app/config/*.yaml
+      # Env vars below override config file values
+      
+      # Redis connection (override config/services_config.yaml)
+      REDIS_HOST: ${REDIS_HOST:-redis-master}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      
+      # API settings (override config/services_config.yaml)
+      PORT: ${RISK_ENGINE_PORT:-8007}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      
+      # Telegram alerts (override config/risk_config.yaml + credentials.yaml)
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      
+      # Admin credentials - MUST be set in production via env vars or secrets
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8007/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    labels:
+      - "com.mft.service=risk-engine"
+      - "com.mft.component=risk"
       - "com.mft.version=1.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.risk-engine.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/risk`)"
+      - "traefik.http.routers.risk-engine.entrypoints=websecure,internal"
+      - "traefik.http.routers.risk-engine.middlewares=strip-api-prefix@file,rate-limit-trading@file,circuit-breaker-critical@file,api-auth@file"
+      - "traefik.http.routers.risk-engine.tls=true"
+      - "traefik.http.services.risk-engine.loadbalancer.server.port=8007"
+      - "traefik.http.services.risk-engine.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.risk-engine.loadbalancer.healthcheck.interval=5s"
     deploy:
       resources:
         limits:
@@ -986,6 +1211,388 @@ services:
         reservations:
           cpus: '0.25'
           memory: 128M
+
+  # -------------------------------------------------------------------------
+  # Position Monitor Service - Real-time P&L and Exit Detection (CRITICAL)
+  # -------------------------------------------------------------------------
+  # Event-driven position monitoring for sub-100ms exit detection
+  # Monitors both index and option prices, triggers exits immediately
+  # Port: 8016
+  # -------------------------------------------------------------------------
+  position-monitor:
+    build:
+      context: .
+      dockerfile: docker/services/position-monitor/Dockerfile
+    image: mft/position-monitor:latest
+    container_name: mft-position-monitor
+    hostname: position-monitor
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8016:8008"
+    volumes:
+      - mft_logs:/app/logs
+      - ./config:/app/config:ro
+    environment:
+      # Redis connection
+      REDIS_HOST: ${REDIS_HOST:-redis-master}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      
+      # API settings
+      API_PORT: 8008
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8008/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.mft.service=position-monitor"
+      - "com.mft.component=trading"
+      - "com.mft.critical=true"
+      - "com.mft.version=1.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.position-monitor.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/position-monitor`)"
+      - "traefik.http.routers.position-monitor.entrypoints=websecure,internal"
+      - "traefik.http.routers.position-monitor.middlewares=strip-api-prefix@file,rate-limit-trading@file,circuit-breaker-critical@file"
+      - "traefik.http.routers.position-monitor.tls=true"
+      - "traefik.http.services.position-monitor.loadbalancer.server.port=8008"
+      - "traefik.http.services.position-monitor.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.position-monitor.loadbalancer.healthcheck.interval=5s"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+  # -------------------------------------------------------------------------
+  # Order Management Service (OMS) - Order Execution & Lifecycle
+  # -------------------------------------------------------------------------
+  # Handles order lifecycle, execution algorithms, and spread order management
+  # Port: 8008
+  # -------------------------------------------------------------------------
+  oms:
+    build:
+      context: .
+      dockerfile: docker/services/oms/Dockerfile
+    image: mft/oms:latest
+    container_name: mft-oms
+    hostname: oms
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8008:8008"
+    volumes:
+      - mft_logs:/app/logs
+      - ./config:/app/config:ro
+    environment:
+      # Redis connection
+      REDIS_HOST: ${REDIS_HOST:-redis-master}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      
+      # Broker Adapter URL
+      BROKER_ADAPTER_URL: ${BROKER_ADAPTER_URL:-http://broker-adapter:8010}
+      
+      # API settings
+      API_PORT: 8008
+      EXECUTION_MODE: ${EXECUTION_MODE:-paper}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      broker-adapter:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8008/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.mft.service=oms"
+      - "com.mft.component=order-management"
+      - "com.mft.version=2.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.oms.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/orders`)"
+      - "traefik.http.routers.oms.entrypoints=websecure,internal"
+      - "traefik.http.routers.oms.middlewares=strip-api-prefix@file,rate-limit-trading@file,circuit-breaker-critical@file,api-auth@file"
+      - "traefik.http.routers.oms.tls=true"
+      - "traefik.http.services.oms.loadbalancer.server.port=8008"
+      - "traefik.http.services.oms.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.oms.loadbalancer.healthcheck.interval=5s"
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+  # -------------------------------------------------------------------------
+  # Position Sizing Service - Dynamic Position Sizing
+  # -------------------------------------------------------------------------
+  # Calculates position size based on risk parameters and market conditions
+  # Port: 8009
+  # -------------------------------------------------------------------------
+  position-sizing:
+    build:
+      context: ./docker/services/position-sizing
+      dockerfile: Dockerfile
+    image: mft/position-sizing:latest
+    container_name: mft-position-sizing
+    hostname: position-sizing
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8009:8009"
+    volumes:
+      - mft_logs:/app/logs
+    environment:
+      POSITION_HOST: ${POSITION_HOST:-0.0.0.0}
+      POSITION_PORT: ${POSITION_PORT:-8009}
+      RISK_PER_TRADE: ${RISK_PER_TRADE:-0.01}
+      MAX_POSITION: ${MAX_POSITION:-50}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8009/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.mft.service=position-sizing"
+      - "com.mft.component=position"
+      - "com.mft.version=1.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.position-sizing.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/positions`)"
+      - "traefik.http.routers.position-sizing.entrypoints=websecure,internal"
+      - "traefik.http.routers.position-sizing.middlewares=strip-api-prefix@file,rate-limit-trading@file,circuit-breaker-default@file,api-auth@file"
+      - "traefik.http.routers.position-sizing.tls=true"
+      - "traefik.http.services.position-sizing.loadbalancer.server.port=8009"
+      - "traefik.http.services.position-sizing.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.position-sizing.loadbalancer.healthcheck.interval=10s"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+  # -------------------------------------------------------------------------
+  # Broker Adapter Service - Zerodha Kite Connect Integration
+  # -------------------------------------------------------------------------
+  # Handles authentication, order routing, position/margin queries
+  # Full Kite Connect API integration with rate limiting and circuit breakers
+  # Port: 8010
+  # -------------------------------------------------------------------------
+  broker-adapter:
+    build:
+      context: .
+      dockerfile: docker/services/broker-adapter/Dockerfile
+    image: mft/broker-adapter:latest
+    container_name: mft-broker-adapter
+    hostname: broker-adapter
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8010:8010"
+    volumes:
+      - mft_logs:/app/logs
+      - ./config:/app/config:ro
+    environment:
+      # Redis connection
+      REDIS_HOST: ${REDIS_HOST:-redis-master}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      
+      # API settings
+      API_PORT: 8010
+      BROKER_MODE: ${BROKER_MODE:-mock}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      
+      # Kite Connect credentials (from config or env)
+      KITE_API_KEY: ${KITE_API_KEY:-}
+      KITE_API_SECRET: ${KITE_API_SECRET:-}
+      KITE_ACCESS_TOKEN: ${KITE_ACCESS_TOKEN:-}
+      
+      # Rate limiting
+      MAX_ORDERS_PER_SECOND: ${MAX_ORDERS_PER_SECOND:-10}
+      MAX_API_CALLS_PER_SECOND: ${MAX_API_CALLS_PER_SECOND:-3}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8010/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.mft.service=broker-adapter"
+      - "com.mft.component=broker"
+      - "com.mft.version=2.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.broker-adapter.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/broker`)"
+      - "traefik.http.routers.broker-adapter.entrypoints=websecure,internal"
+      - "traefik.http.routers.broker-adapter.middlewares=strip-api-prefix@file,rate-limit-broker@file,circuit-breaker-critical@file,api-auth@file"
+      - "traefik.http.routers.broker-adapter.tls=true"
+      - "traefik.http.services.broker-adapter.loadbalancer.server.port=8010"
+      - "traefik.http.services.broker-adapter.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.broker-adapter.loadbalancer.healthcheck.interval=10s"
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+  # -------------------------------------------------------------------------
+  # Backtest Service - Backtesting & Paper Trading
+  # -------------------------------------------------------------------------
+  # Event-driven backtesting with performance metrics
+  # Port: 8013
+  # -------------------------------------------------------------------------
+  backtest:
+    build:
+      context: ./docker/services/backtest
+      dockerfile: Dockerfile
+    image: mft/backtest:latest
+    container_name: mft-backtest
+    hostname: backtest
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8013:8013"
+    volumes:
+      - mft_logs:/app/logs
+      - ./config:/app/config:ro
+      - ./docker/services/common:/app/common:ro
+    environment:
+      BACKTEST_HOST: ${BACKTEST_HOST:-0.0.0.0}
+      BACKTEST_PORT: ${BACKTEST_PORT:-8013}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      timescale-primary:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8013/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    labels:
+      - "com.mft.service=backtest"
+      - "com.mft.component=testing"
+      - "com.mft.version=1.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.backtest.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/backtest`)"
+      - "traefik.http.routers.backtest.entrypoints=websecure,internal"
+      - "traefik.http.routers.backtest.middlewares=strip-api-prefix@file,rate-limit-backtest@file,circuit-breaker-default@file,api-auth@file"
+      - "traefik.http.routers.backtest.tls=true"
+      - "traefik.http.services.backtest.loadbalancer.server.port=8013"
+      - "traefik.http.services.backtest.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.backtest.loadbalancer.healthcheck.interval=15s"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  # -------------------------------------------------------------------------
+  # External Data Service - NSE Data, FII/DII, Economic Calendar
+  # -------------------------------------------------------------------------
+  # Scrapes NSE for option chain, FII/DII data, and tracks market events
+  # Port: 8012
+  # -------------------------------------------------------------------------
+  external-data:
+    build:
+      context: ./docker/services/external-data
+      dockerfile: Dockerfile
+    image: mft/external-data:latest
+    container_name: mft-external-data
+    hostname: external-data
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8012:8012"
+    volumes:
+      - mft_logs:/app/logs
+      - ./config:/app/config:ro
+      - ./docker/services/common:/app/common:ro
+    environment:
+      # Service settings
+      EXTERNAL_DATA_HOST: ${EXTERNAL_DATA_HOST:-0.0.0.0}
+      EXTERNAL_DATA_PORT: ${EXTERNAL_DATA_PORT:-8012}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      
+      # Redis connection
+      REDIS_HOST: ${REDIS_HOST:-redis-master}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8012/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    labels:
+      - "com.mft.service=external-data"
+      - "com.mft.component=data"
+      - "com.mft.version=1.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.external-data.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/external`)"
+      - "traefik.http.routers.external-data.entrypoints=websecure,internal"
+      - "traefik.http.routers.external-data.middlewares=strip-api-prefix@file,rate-limit-external@file,circuit-breaker-default@file"
+      - "traefik.http.routers.external-data.tls=true"
+      - "traefik.http.services.external-data.loadbalancer.server.port=8012"
+      - "traefik.http.services.external-data.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.external-data.loadbalancer.healthcheck.interval=15s"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
 
   # -------------------------------------------------------------------------
   # Simulator Engine Service - Backtesting & Simulation
@@ -1012,7 +1619,7 @@ services:
       TIMESCALE_PORT: 5432
       TIMESCALE_DB: mft_timeseries
       TIMESCALE_USER: mft_admin
-      TIMESCALE_PASSWORD: ${TIMESCALE_PASSWORD:-change_this_timescale_password}
+      TIMESCALE_PASSWORD: ${TIMESCALE_PASSWORD:-timescale_secure_password}
       
       # Redis connection
       REDIS_HOST: redis-master
@@ -1038,6 +1645,15 @@ services:
       - "com.mft.service=simulator-engine"
       - "com.mft.component=backtest"
       - "com.mft.version=1.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.simulator-engine.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/simulator`)"
+      - "traefik.http.routers.simulator-engine.entrypoints=websecure,internal"
+      - "traefik.http.routers.simulator-engine.middlewares=strip-api-prefix@file,rate-limit-backtest@file,circuit-breaker-default@file,api-auth@file"
+      - "traefik.http.routers.simulator-engine.tls=true"
+      - "traefik.http.services.simulator-engine.loadbalancer.server.port=8006"
+      - "traefik.http.services.simulator-engine.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.simulator-engine.loadbalancer.healthcheck.interval=15s"
     deploy:
       resources:
         limits:
@@ -1062,7 +1678,8 @@ services:
       - mft_internal
       - mft_external
     ports:
-      - "8007:8007"
+      # Port 8014 to avoid conflict with risk-engine (8007)
+      - "${ML_ENGINE_PORT:-8014}:8014"
     volumes:
       - mft_logs:/app/logs
       - ./ml/models:/app/models
@@ -1072,7 +1689,7 @@ services:
       TIMESCALE_PORT: 5432
       TIMESCALE_DB: mft_timeseries
       TIMESCALE_USER: mft_admin
-      TIMESCALE_PASSWORD: ${TIMESCALE_PASSWORD:-change_this_timescale_password}
+      TIMESCALE_PASSWORD: ${TIMESCALE_PASSWORD:-timescale_secure_password}
       
       # Redis connection
       REDIS_HOST: redis-master
@@ -1080,7 +1697,7 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_secure_password}
       
       # API settings
-      PORT: 8007
+      PORT: 8014
       HOST: 0.0.0.0
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     depends_on:
@@ -1089,7 +1706,7 @@ services:
       redis-master:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8007/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8014/health"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -1098,6 +1715,15 @@ services:
       - "com.mft.service=ml-engine"
       - "com.mft.component=ml"
       - "com.mft.version=1.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.ml-engine.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/ml`)"
+      - "traefik.http.routers.ml-engine.entrypoints=websecure,internal"
+      - "traefik.http.routers.ml-engine.middlewares=strip-api-prefix@file,rate-limit-default@file,circuit-breaker-ml@file,api-auth@file"
+      - "traefik.http.routers.ml-engine.tls=true"
+      - "traefik.http.services.ml-engine.loadbalancer.server.port=8014"
+      - "traefik.http.services.ml-engine.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.ml-engine.loadbalancer.healthcheck.interval=15s"
     deploy:
       resources:
         limits:
@@ -1106,6 +1732,284 @@ services:
         reservations:
           cpus: '0.5'
           memory: 512M
+
+# ===========================================================================
+# MONITORING STACK
+# ===========================================================================
+
+  # -------------------------------------------------------------------------
+  # Prometheus - Metrics Collection & Alerting
+  # -------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: mft-prometheus
+    hostname: prometheus
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./docker/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      # alerts.yml disabled due to template errors - fix mul function usage
+      # - ./docker/monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.mft.service=monitoring"
+      - "com.mft.component=prometheus"
+      - "com.mft.version=2.47.0"
+      # Traefik labels (internal only)
+      - "traefik.enable=true"
+      - "traefik.http.routers.prometheus.rule=Host(`prometheus.mft.local`)"
+      - "traefik.http.routers.prometheus.entrypoints=internal"
+      - "traefik.http.routers.prometheus.middlewares=internal-whitelist@file"
+      - "traefik.http.services.prometheus.loadbalancer.server.port=9090"
+      - "traefik.http.services.prometheus.loadbalancer.healthcheck.path=/-/healthy"
+      - "traefik.http.services.prometheus.loadbalancer.healthcheck.interval=30s"
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+
+  # -------------------------------------------------------------------------
+  # Grafana - Visualization & Dashboards
+  # -------------------------------------------------------------------------
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: mft-grafana
+    hostname: grafana
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      # Port 3000 often blocked, using 3001
+      - "${GRAFANA_PORT:-3001}:3000"
+    volumes:
+      - ./docker/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./docker/monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./docker/monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: "http://localhost:3000"
+      # Disabled plugin - TLS cert issues on some networks
+      # GF_INSTALL_PLUGINS: "grafana-piechart-panel"
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    labels:
+      - "com.mft.service=monitoring"
+      - "com.mft.component=grafana"
+      - "com.mft.version=10.2.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.grafana.rule=Host(`grafana.mft.local`) || (Host(`api.mft.local`) && PathPrefix(`/grafana`))"
+      - "traefik.http.routers.grafana.entrypoints=websecure"
+      - "traefik.http.routers.grafana.middlewares=strip-grafana-prefix@file,rate-limit-dashboard@file"
+      - "traefik.http.routers.grafana.tls=true"
+      - "traefik.http.services.grafana.loadbalancer.server.port=3000"
+      - "traefik.http.services.grafana.loadbalancer.healthcheck.path=/api/health"
+      - "traefik.http.services.grafana.loadbalancer.healthcheck.interval=30s"
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+  # -------------------------------------------------------------------------
+  # Monitoring Service - Alert Aggregation & Telegram Notifications
+  # -------------------------------------------------------------------------
+  monitoring:
+    build:
+      context: ./docker/services/monitoring
+      dockerfile: Dockerfile
+    image: mft/monitoring:latest
+    container_name: mft-monitoring
+    hostname: monitoring
+    restart: unless-stopped
+    networks:
+      - mft_internal
+      - mft_external
+    ports:
+      - "8011:8011"
+    volumes:
+      - mft_logs:/app/logs
+      - ./config:/app/config:ro
+      - ./docker/services/common:/app/common:ro
+    environment:
+      # Service settings
+      SERVICE_PORT: 8011
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      
+      # Telegram credentials - from credentials.yaml or env vars
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TELEGRAM_CRITICAL_CHAT_ID: ${TELEGRAM_CRITICAL_CHAT_ID:-}
+      TELEGRAM_HIGH_CHAT_ID: ${TELEGRAM_HIGH_CHAT_ID:-}
+      TELEGRAM_LOW_CHAT_ID: ${TELEGRAM_LOW_CHAT_ID:-}
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8011/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.mft.service=monitoring"
+      - "com.mft.component=alerts"
+      - "com.mft.version=1.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.monitoring-alerts.rule=Host(`api.mft.local`) && PathPrefix(`/api/v1/monitoring`)"
+      - "traefik.http.routers.monitoring-alerts.entrypoints=websecure,internal"
+      - "traefik.http.routers.monitoring-alerts.middlewares=strip-api-prefix@file,rate-limit-default@file,circuit-breaker-default@file"
+      - "traefik.http.routers.monitoring-alerts.tls=true"
+      - "traefik.http.services.monitoring-alerts.loadbalancer.server.port=8011"
+      - "traefik.http.services.monitoring-alerts.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.monitoring-alerts.loadbalancer.healthcheck.interval=10s"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+
+# ===========================================================================
+# WEBSOCKET BRIDGE
+# ===========================================================================
+
+  # -------------------------------------------------------------------------
+  # WebSocket Bridge - Redis to UI Bridge
+  # -------------------------------------------------------------------------
+  websocket-bridge:
+    build:
+      context: ./docker/services/websocket-bridge
+      dockerfile: Dockerfile
+    image: mft/websocket-bridge:latest
+    container_name: websocket-bridge
+    hostname: websocket-bridge
+    restart: unless-stopped
+    networks:
+      - mft_external
+      - mft_internal
+    ports:
+      - "8020:8020"
+    environment:
+      REDIS_HOST: redis-master
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-change_this_redis_password}
+      API_PORT: 8020
+    depends_on:
+      - redis-master
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8020/health', timeout=3)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.mft.service=websocket-bridge"
+      - "com.mft.component=bridge"
+      - "com.mft.version=1.0.0"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+
+# ===========================================================================
+# DASHBOARD UI
+# ===========================================================================
+
+  # -------------------------------------------------------------------------
+  # MFT Dashboard - Trading Interface
+  # -------------------------------------------------------------------------
+  mft-dashboard:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    image: mft/dashboard:latest
+    container_name: mft-dashboard
+    hostname: dashboard
+    restart: unless-stopped
+    networks:
+      - mft_external
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_GATEWAY_URL: http://localhost:8001
+      NEXT_PUBLIC_ORDERBOOK_URL: http://localhost:8002
+      NEXT_PUBLIC_FEATURE_URL: http://localhost:8003
+      NEXT_PUBLIC_PREDICTION_URL: http://localhost:8004
+      NEXT_PUBLIC_STRATEGY_URL: http://localhost:8005
+      NEXT_PUBLIC_SIMULATOR_URL: http://localhost:8006
+      NEXT_PUBLIC_RISK_URL: http://localhost:8007
+      NEXT_PUBLIC_WS_BRIDGE_URL: ws://localhost:8020/ws
+      NEXT_PUBLIC_WS_BRIDGE_HTTP_URL: http://localhost:8020
+    depends_on:
+      strategy-engine:
+        condition: service_started
+      feature-engine:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    labels:
+      - "com.mft.service=dashboard"
+      - "com.mft.component=ui"
+      - "com.mft.version=1.0.0"
+      # Traefik labels
+      - "traefik.enable=true"
+      - "traefik.http.routers.dashboard.rule=Host(`dashboard.mft.local`) || Host(`localhost`)"
+      - "traefik.http.routers.dashboard.entrypoints=websecure"
+      - "traefik.http.routers.dashboard.tls=true"
+      - "traefik.http.services.dashboard.loadbalancer.server.port=3000"
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
 
 # =============================================================================
 # SERVICE PROFILES (Optional - for selective startup)

@@ -63,6 +63,7 @@ instruments:
     symbol: "NIFTY"
     exchange: "NSE"
     segment: "NFO"
+    token: 256265               # Kite instrument token for NIFTY 50
     lot_size: 25                # Updated lot size
     tick_size: 0.05
     strike_interval: 50         # Strike price intervals
@@ -73,32 +74,77 @@ instruments:
     symbol: "BANKNIFTY"
     exchange: "NSE"
     segment: "NFO"
+    token: 260105               # Kite instrument token for BANK NIFTY
     lot_size: 15                # Updated lot size
     tick_size: 0.05
     strike_interval: 100        # Strike price intervals
     expiry_day: "wednesday"     # Weekly expiry (changed from thursday)
     tradingsymbol_format: "BANKNIFTY{expiry}{strike}{type}"
 
+  sensex:
+    symbol: "SENSEX"
+    exchange: "BSE"
+    segment: "BFO"              # BSE F&O segment
+    token: 265                  # BSE SENSEX token
+    lot_size: 10                # SENSEX lot size
+    tick_size: 0.05
+    strike_interval: 100        # Strike price intervals
+    expiry_day: "friday"        # Weekly expiry on Friday
+    tradingsymbol_format: "SENSEX{expiry}{strike}{type}"
+    options_exchange: "BFO"     # BSE F&O for options
+    
+  finnifty:
+    symbol: "FINNIFTY"
+    exchange: "NSE"
+    segment: "NFO"
+    token: 257801               # Kite instrument token for FINNIFTY
+    lot_size: 25                # FINNIFTY lot size
+    tick_size: 0.05
+    strike_interval: 50         # Strike price intervals
+    expiry_day: "tuesday"       # Weekly expiry on Tuesday
+    tradingsymbol_format: "FINNIFTY{expiry}{strike}{type}"
+
 # Default instrument for trading
 default_instrument: "nifty"
+
+# Enabled instruments (which to actively trade)
+enabled_instruments:
+  - nifty
+  - banknifty
+  - sensex
 
 # -----------------------------------------------------------------------------
 # Order Configuration
 # -----------------------------------------------------------------------------
 order_settings:
-  order_type: "LIMIT"           # ONLY limit orders allowed
-  market_orders_allowed: false  # NEVER use market orders
+  # Order type restrictions
+  order_type: "LIMIT"                 # ONLY limit orders allowed
+  market_orders_allowed: false        # NEVER use market orders
   
+  # Spread order sequencing
   spread_entry_sequence: "hedge_first"  # Always enter hedge leg first
   spread_exit_sequence: "main_first"    # Exit main leg first
   
-  partial_fill_threshold: 0.60  # 60% fill required to proceed
-  order_timeout_seconds: 30     # Cancel unfilled orders after this
+  # Fill handling
+  partial_fill_threshold: 0.60        # 60% fill required to proceed
+  order_timeout_seconds: 30           # Cancel unfilled orders after this
   
   # Retry configuration
   max_order_retries: 3
   retry_delay_ms: 500
-  price_improvement_ticks: 2    # Improve price by 2 ticks on retry
+  price_improvement_ticks: 2          # Improve price by N ticks on retry
+  
+  # Spread order specific
+  hedge_first: true                   # Always place hedge leg first
+  leg_wait_timeout_ms: 5000           # Wait time for leg confirmation
+  
+  # Validation
+  max_price_deviation_pct: 0.10       # 10% max deviation from LTP
+  max_lot_multiple: 100               # Maximum lots per order
+  
+  # Database persistence
+  persist_to_db: true
+  db_flush_interval_ms: 100
 
 # -----------------------------------------------------------------------------
 # Slippage Settings

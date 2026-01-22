@@ -1,0 +1,197 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 222 47% 11%;
+    --foreground: 213 31% 91%;
+
+    --card: 222 47% 13%;
+    --card-foreground: 213 31% 91%;
+
+    --popover: 222 47% 13%;
+    --popover-foreground: 213 31% 91%;
+
+    --primary: 210 100% 52%;
+    --primary-foreground: 222 47% 11%;
+
+    --secondary: 222 47% 18%;
+    --secondary-foreground: 213 31% 91%;
+
+    --muted: 223 47% 20%;
+    --muted-foreground: 215 20% 65%;
+
+    --accent: 210 100% 52%;
+    --accent-foreground: 222 47% 11%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 215 28% 17%;
+    --input: 215 28% 17%;
+    --ring: 210 100% 52%;
+
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-muted/20;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-muted rounded-full;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-muted-foreground/50;
+}
+
+/* Trading-specific styles */
+.profit {
+  @apply text-green-500;
+}
+
+.loss {
+  @apply text-red-500;
+}
+
+.bullish {
+  @apply text-green-500;
+}
+
+.bearish {
+  @apply text-red-500;
+}
+
+.neutral {
+  @apply text-yellow-500;
+}
+
+/* Pulse animation for live indicator */
+.live-indicator {
+  @apply relative;
+}
+
+.live-indicator::before {
+  content: '';
+  @apply absolute w-2 h-2 bg-green-500 rounded-full animate-pulse;
+}
+
+/* Chart container */
+.chart-container {
+  @apply w-full h-full min-h-[300px];
+}
+
+/* Data grid styles */
+.data-grid {
+  @apply grid gap-4;
+}
+
+.data-grid-item {
+  @apply bg-card rounded-lg p-4 border border-border;
+}
+
+/* Status indicator */
+.status-dot {
+  @apply w-2 h-2 rounded-full inline-block;
+}
+
+.status-healthy {
+  @apply bg-green-500;
+}
+
+.status-degraded {
+  @apply bg-yellow-500;
+}
+
+.status-unhealthy {
+  @apply bg-red-500;
+}
+
+/* Smooth transitions */
+.transition-smooth {
+  @apply transition-all duration-200 ease-in-out;
+}
+
+/* Glass effect */
+.glass {
+  @apply bg-card/80 backdrop-blur-md;
+}
+
+/* Number formatting */
+.mono-number {
+  font-variant-numeric: tabular-nums;
+  @apply font-mono;
+}
+
+/* Trade card styles */
+.trade-card {
+  @apply bg-card rounded-lg border border-border p-4 hover:border-primary/50 transition-smooth;
+}
+
+.trade-card-bullish {
+  @apply border-l-4 border-l-green-500;
+}
+
+.trade-card-bearish {
+  @apply border-l-4 border-l-red-500;
+}
+
+/* Kill switch button */
+.kill-switch-btn {
+  @apply bg-red-600 hover:bg-red-700 text-white font-bold px-6 py-3 rounded-lg 
+         shadow-lg hover:shadow-red-500/25 transition-all duration-200;
+}
+
+.kill-switch-btn:active {
+  @apply scale-95;
+}
+
+/* Metric card */
+.metric-card {
+  @apply bg-card rounded-lg border border-border p-4;
+}
+
+.metric-value {
+  @apply text-2xl font-bold mono-number;
+}
+
+.metric-label {
+  @apply text-sm text-muted-foreground;
+}
+
+/* Alert styles */
+.alert-critical {
+  @apply bg-red-500/10 border-red-500 text-red-400;
+}
+
+.alert-high {
+  @apply bg-orange-500/10 border-orange-500 text-orange-400;
+}
+
+.alert-medium {
+  @apply bg-yellow-500/10 border-yellow-500 text-yellow-400;
+}
+
+.alert-low {
+  @apply bg-blue-500/10 border-blue-500 text-blue-400;
+}
+

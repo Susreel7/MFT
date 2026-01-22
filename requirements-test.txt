@@ -1,0 +1,55 @@
+# MFT Trading System - Test Dependencies
+# =======================================
+# Install with: pip install -r requirements-test.txt
+
+# Core testing
+pytest==7.4.3
+pytest-cov==4.1.0
+pytest-asyncio==0.21.1
+pytest-timeout==2.2.0
+
+# Parallel testing
+pytest-xdist==3.5.0
+
+# Benchmarking (for performance tests)
+pytest-benchmark==4.0.0
+
+# Coverage reporting
+coverage==7.3.2
+
+# Property-based testing
+hypothesis==6.92.1
+
+# Load testing
+locust==2.20.1
+
+# HTTP mocking
+responses==0.24.1
+requests-mock==1.11.0
+
+# Test data generation
+faker==21.0.0
+
+# Mocking
+pytest-mock==3.12.0
+
+# Code quality (optional, for CI)
+flake8==6.1.0
+black==23.12.1
+isort==5.13.2
+mypy==1.7.1
+
+# Security scanning
+bandit==1.7.6
+safety==2.3.5
+
+# Type stubs
+types-requests==2.31.0.10
+types-redis==4.6.0.11
+types-PyYAML==6.0.12.12
+
+# Additional testing utilities
+factory-boy==3.3.0
+freezegun==1.2.2
+time-machine==2.13.0
+

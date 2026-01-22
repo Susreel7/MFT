@@ -32,7 +32,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Any
 from enum import Enum
-from datetime import datetime, time
+from datetime import datetime, time as dt_time
+import time
 import json
 import logging
 
@@ -85,6 +86,9 @@ class SpreadLeg:
     iv: float = 0.0
     delta: float = 0.0
     theta: float = 0.0
+    instrument_token: int = 0  # Kite instrument token for real-time subscription
+    expiry: str = ""          # Expiry date (YYYY-MM-DD format)
+    symbol: str = ""          # Underlying symbol (NIFTY, BANKNIFTY)
     
     def to_dict(self) -> Dict:
         return {
@@ -95,7 +99,10 @@ class SpreadLeg:
             'price': self.price,
             'iv': self.iv,
             'delta': self.delta,
-            'theta': self.theta
+            'theta': self.theta,
+            'instrument_token': self.instrument_token,
+            'expiry': self.expiry,
+            'symbol': self.symbol
         }
     
     @property
@@ -177,13 +184,13 @@ class TradeSetup:
             return False, "Missing instrument"
         if not self.legs:
             return False, "No legs defined"
-        if self.max_loss <= 0:
+        if self.max_loss <= 0 and self.max_loss != float('inf'):
             return False, "Invalid max_loss"
         if self.confidence < 0 or self.confidence > 1:
             return False, "Invalid confidence"
         
-        # Check risk/reward
-        if self.risk_reward_ratio < 0.5:
+        # Check risk/reward (skip for undefined risk strategies like naked strangles)
+        if self.max_loss != float('inf') and self.risk_reward_ratio < 0.5:
             return False, f"Poor risk/reward ratio: {self.risk_reward_ratio:.2f}"
         
         return True, "Valid"
@@ -628,34 +635,62 @@ class StrategyContext:
     """
     Context for strategy execution.
     Provides access to market data via Redis.
+    Supports both sync and async Redis clients.
     """
     
     def __init__(self, redis_client=None):
         self.redis = redis_client
+        self._cache = {}  # Cache for sync access
+        self._cache_ttl = 1.0  # Cache TTL in seconds
+        self._cache_times = {}
     
-    def get_features(self, instrument: str) -> Dict:
-        """Get latest features from Feature Engine"""
+    async def get_features_async(self, instrument: str) -> Dict:
+        """Get latest features from Feature Engine (async version)"""
         if self.redis is None:
             return {}
         
         try:
-            data = self.redis.get(f'mft:features:{instrument}')
-            return json.loads(data) if data else {}
+            data = await self.redis.get(f'mft:features:{instrument}')
+            result = json.loads(data) if data else {}
+            # Update cache for sync access
+            self._cache[f'features:{instrument}'] = result
+            self._cache_times[f'features:{instrument}'] = time.time()
+            return result
         except Exception as e:
             logger.warning(f"Failed to get features: {e}")
             return {}
     
-    def get_prediction(self, instrument: str) -> Dict:
-        """Get latest prediction from Prediction Engine"""
+    async def get_prediction_async(self, instrument: str) -> Dict:
+        """Get latest prediction from Prediction Engine (async version)"""
         if self.redis is None:
             return {}
         
         try:
-            data = self.redis.get(f'mft:predictions:{instrument}')
-            return json.loads(data) if data else {}
+            data = await self.redis.get(f'mft:predictions:{instrument}')
+            result = json.loads(data) if data else {}
+            # Update cache for sync access
+            self._cache[f'predictions:{instrument}'] = result
+            self._cache_times[f'predictions:{instrument}'] = time.time()
+            return result
         except Exception as e:
             logger.warning(f"Failed to get prediction: {e}")
             return {}
+    
+    def get_features(self, instrument: str) -> Dict:
+        """Get latest features from cache (sync version)"""
+        cache_key = f'features:{instrument}'
+        cache_time = self._cache_times.get(cache_key, 0)
+        if time.time() - cache_time < self._cache_ttl:
+            return self._cache.get(cache_key, {})
+        return {}
+    
+    def get_prediction(self, instrument: str) -> Dict:
+        """Get latest prediction from cache (sync version)"""
+        cache_key = f'predictions:{instrument}'
+        cache_time = self._cache_times.get(cache_key, 0)
+        if time.time() - cache_time < self._cache_ttl:
+            return self._cache.get(cache_key, {})
+        return {}
     
     def get_option_chain(self, symbol: str) -> Dict:
         """Get current option chain"""
@@ -710,8 +745,8 @@ class StrategyContext:
             return False
         
         # Trading hours: 9:15 AM to 3:30 PM IST
-        market_open = time(9, 15)
-        market_close = time(15, 30)
+        market_open = dt_time(9, 15)
+        market_close = dt_time(15, 30)
         current_time = now.time()
         
         return market_open <= current_time <= market_close

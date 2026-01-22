@@ -4,6 +4,8 @@ MFT Trading System - Volatility-Based Strategies
 
 - Long Straddle: Volatility breakout play
 - VIX Spike Reversion: Mean reversion on fear spikes
+
+Updated to match strategy_engine interface: check_entry(features, prediction)
 """
 
 from datetime import datetime, date
@@ -24,10 +26,29 @@ class LongStraddleStrategy(BaseStrategy):
     Profit from large move in either direction
     """
     
-    def check_entry(self, timestamp: datetime, features: Dict,
-                   spot: float, vix: float, expiry: date) -> Optional[TradeSetup]:
+    def check_entry(self, features: Dict, prediction: Dict) -> Optional[TradeSetup]:
+        """Check entry - compatible with strategy engine interface"""
+        timestamp = datetime.now()
+        
         if not self.can_trade(timestamp):
             return None
+        
+        # Extract data from features
+        spot = features.get('spot_price', features.get('last_price', 0))
+        vix = features.get('vix_level', 15.0)
+        
+        if spot == 0:
+            return None
+        
+        # Get expiry
+        expiry_str = features.get('expiry', None)
+        if expiry_str:
+            try:
+                expiry = datetime.strptime(str(expiry_str), '%y%m%d').date() if isinstance(expiry_str, (int, str)) else expiry_str
+            except:
+                expiry = date.today()
+        else:
+            expiry = date.today()
         
         atr_comp = features.get('atr_compression', 1.0)
         bb_width = features.get('bb_width', 0.02)
@@ -60,15 +81,28 @@ class LongStraddleStrategy(BaseStrategy):
             confidence=0.55
         )
     
-    def check_exit(self, position: Dict, timestamp: datetime,
-                  features: Dict, spot: float) -> Optional[str]:
+    def check_exit(self, features: Dict, position: Dict) -> Optional[str]:
         """Custom exit for straddle - look for breakout completion"""
+        if not position:
+            return None
+            
         setup = position.get('setup')
         if not setup:
             return None
         
-        hold_minutes = (timestamp - position['entry_time']).total_seconds() / 60
-        spot_change_pct = abs(spot - position['spot_at_entry']) / position['spot_at_entry']
+        timestamp = datetime.now()
+        spot = features.get('spot_price', features.get('last_price', 0))
+        
+        entry_time = position.get('entry_time', timestamp)
+        if isinstance(entry_time, str):
+            try:
+                entry_time = datetime.fromisoformat(entry_time)
+            except:
+                entry_time = timestamp
+        
+        hold_minutes = (timestamp - entry_time).total_seconds() / 60
+        spot_at_entry = position.get('spot_at_entry', spot)
+        spot_change_pct = abs(spot - spot_at_entry) / spot_at_entry if spot_at_entry > 0 else 0
         
         # Target hit on big move
         if spot_change_pct > 0.01:  # 1% move
@@ -79,7 +113,8 @@ class LongStraddleStrategy(BaseStrategy):
             return 'THETA_DECAY_EXIT'
         
         # Time stop
-        if hold_minutes >= setup.max_hold_minutes:
+        max_hold = setup.get('max_hold_minutes', 60) if isinstance(setup, dict) else getattr(setup, 'max_hold_minutes', 60)
+        if hold_minutes >= max_hold:
             return 'TIME_STOP'
         
         # EOD
@@ -98,10 +133,29 @@ class VIXSpikeReversionStrategy(BaseStrategy):
     Fade the fear, collect premium on recovery
     """
     
-    def check_entry(self, timestamp: datetime, features: Dict,
-                   spot: float, vix: float, expiry: date) -> Optional[TradeSetup]:
+    def check_entry(self, features: Dict, prediction: Dict) -> Optional[TradeSetup]:
+        """Check entry - compatible with strategy engine interface"""
+        timestamp = datetime.now()
+        
         if not self.can_trade(timestamp):
             return None
+        
+        # Extract data from features
+        spot = features.get('spot_price', features.get('last_price', 0))
+        vix = features.get('vix_level', 15.0)
+        
+        if spot == 0:
+            return None
+        
+        # Get expiry
+        expiry_str = features.get('expiry', None)
+        if expiry_str:
+            try:
+                expiry = datetime.strptime(str(expiry_str), '%y%m%d').date() if isinstance(expiry_str, (int, str)) else expiry_str
+            except:
+                expiry = date.today()
+        else:
+            expiry = date.today()
         
         if vix < self.config.get('min_vix', 18) or vix > self.config.get('max_vix', 30):
             return None
@@ -135,17 +189,28 @@ class VIXSpikeReversionStrategy(BaseStrategy):
             confidence=0.55
         )
     
-    def check_exit(self, position: Dict, timestamp: datetime,
-                  features: Dict, spot: float) -> Optional[str]:
+    def check_exit(self, features: Dict, position: Dict) -> Optional[str]:
         """Custom exit for VIX reversion"""
+        if not position:
+            return None
+            
         setup = position.get('setup')
         if not setup:
             return None
         
-        hold_minutes = (timestamp - position['entry_time']).total_seconds() / 60
+        timestamp = datetime.now()
+        
+        entry_time = position.get('entry_time', timestamp)
+        if isinstance(entry_time, str):
+            try:
+                entry_time = datetime.fromisoformat(entry_time)
+            except:
+                entry_time = timestamp
+        
+        hold_minutes = (timestamp - entry_time).total_seconds() / 60
         
         # Get current VIX (would need to be passed in features)
-        current_vix = features.get('vix', 15)
+        current_vix = features.get('vix_level', features.get('vix', 15))
         entry_vix = position.get('vix_at_entry', 20)
         
         # VIX dropped significantly - take profit
@@ -157,7 +222,8 @@ class VIXSpikeReversionStrategy(BaseStrategy):
             return 'VIX_SPIKE_STOP'
         
         # Default checks
-        if hold_minutes >= setup.max_hold_minutes:
+        max_hold = setup.get('max_hold_minutes', 120) if isinstance(setup, dict) else getattr(setup, 'max_hold_minutes', 120)
+        if hold_minutes >= max_hold:
             return 'TIME_STOP'
         
         if timestamp.hour == 15 and timestamp.minute >= 15:

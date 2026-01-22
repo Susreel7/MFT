@@ -1,0 +1,479 @@
+# =============================================================================
+# MFT Trading System - Docker Compose Production Configuration
+# =============================================================================
+# Production-specific settings with security hardening, resource limits,
+# and high-availability configurations.
+#
+# Usage:
+#   docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Or set COMPOSE_FILE in .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+# =============================================================================
+
+services:
+
+  # ===========================================================================
+  # API GATEWAY - Production Settings
+  # ===========================================================================
+  traefik:
+    restart: always
+    environment:
+      TRAEFIK_LOG_LEVEL: WARN
+      TRAEFIK_API_INSECURE: "false"
+    # No exposed dashboard port in production
+    ports:
+      - "80:80"
+      - "443:443"
+      # Remove dashboard and metrics ports - access via internal network only
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+      restart_policy:
+        condition: any
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+
+  # ===========================================================================
+  # DATABASES - Production Settings (No External Ports)
+  # ===========================================================================
+  postgres-primary:
+    restart: always
+    # No external port exposure in production
+    ports: []
+    environment:
+      POSTGRES_LOG_STATEMENT: "ddl"
+      POSTGRES_LOG_CONNECTIONS: "off"
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 1G
+      restart_policy:
+        condition: any
+        delay: 5s
+        max_attempts: 3
+
+  postgres-standby:
+    restart: always
+    ports: []
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 1G
+
+  pgpool:
+    restart: always
+    ports: []
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+  redis-master:
+    restart: always
+    ports: []
+    networks:
+      - mft_internal
+    environment:
+      REDIS_DEBUG: "false"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  redis-replica:
+    restart: always
+    ports: []
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  redis-sentinel-1:
+    restart: always
+    ports: []
+
+  redis-sentinel-2:
+    restart: always
+    ports: []
+
+  redis-sentinel-3:
+    restart: always
+    ports: []
+
+  timescale-primary:
+    restart: always
+    ports: []
+    networks:
+      - mft_internal
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 8G
+        reservations:
+          cpus: '1'
+          memory: 2G
+
+  timescale-standby:
+    restart: always
+    ports: []
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 8G
+        reservations:
+          cpus: '1'
+          memory: 2G
+
+  timescale-pgpool:
+    restart: always
+    ports: []
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+  # ===========================================================================
+  # TRADING SERVICES - Production Settings
+  # ===========================================================================
+
+  market-data-gateway:
+    restart: always
+    # No direct port exposure - only via Traefik
+    ports: []
+    environment:
+      LOG_LEVEL: INFO
+      OPERATING_MODE: auto
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 512M
+      restart_policy:
+        condition: any
+        delay: 5s
+        max_attempts: 5
+
+  orderbook-service:
+    restart: always
+    ports: []
+    environment:
+      LOG_LEVEL: INFO
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+  feature-engine:
+    restart: always
+    ports: []
+    environment:
+      LOG_LEVEL: INFO
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 512M
+
+  prediction-engine:
+    restart: always
+    ports: []
+    environment:
+      LOG_LEVEL: INFO
+      USE_MOCK_MODELS: "false"
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 512M
+
+  strategy-engine:
+    restart: always
+    ports: []
+    environment:
+      LOG_LEVEL: INFO
+      TRADING_MODE: live
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+  risk-engine:
+    restart: always
+    ports: []
+    environment:
+      LOG_LEVEL: INFO
+      # Production risk limits - set via env vars
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+      restart_policy:
+        condition: any
+        delay: 1s
+        max_attempts: 10
+
+  oms:
+    restart: always
+    ports: []
+    environment:
+      LOG_LEVEL: INFO
+      EXECUTION_MODE: live
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+      restart_policy:
+        condition: any
+        delay: 1s
+        max_attempts: 10
+
+  position-sizing:
+    restart: always
+    ports: []
+    environment:
+      LOG_LEVEL: INFO
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+  broker-adapter:
+    restart: always
+    ports: []
+    environment:
+      LOG_LEVEL: INFO
+      BROKER_MODE: live
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+      restart_policy:
+        condition: any
+        delay: 1s
+        max_attempts: 10
+
+  backtest:
+    restart: always
+    ports: []
+    environment:
+      LOG_LEVEL: INFO
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 1G
+
+  external-data:
+    restart: always
+    ports: []
+    environment:
+      LOG_LEVEL: INFO
+      USE_CACHE: "true"
+      CACHE_TTL: 300
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+  simulator-engine:
+    restart: always
+    ports: []
+    environment:
+      LOG_LEVEL: INFO
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 1G
+
+  ml-engine:
+    restart: always
+    ports: []
+    environment:
+      LOG_LEVEL: INFO
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 1G
+
+  # ===========================================================================
+  # MONITORING - Production Settings
+  # ===========================================================================
+
+  prometheus:
+    restart: always
+    # No external port - access via Traefik/internal network
+    ports: []
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--storage.tsdb.retention.size=50GB'
+      - '--web.enable-lifecycle'
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+  grafana:
+    restart: always
+    # No external port - access via Traefik
+    ports: []
+    environment:
+      GF_LOG_LEVEL: warn
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_SERVER_ENABLE_GZIP: "true"
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+  monitoring:
+    restart: always
+    ports: []
+    environment:
+      LOG_LEVEL: INFO
+      TELEGRAM_ENABLED: "true"
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+# =============================================================================
+# PRODUCTION NETWORKS - Strict Isolation
+# =============================================================================
+networks:
+  mft_internal:
+    internal: true  # Strict isolation - no external access
+
+  mft_external:
+    internal: false
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "false"
+
+# =============================================================================
+# PRODUCTION VOLUMES - Named volumes with specific drivers
+# =============================================================================
+volumes:
+  mft_postgres_data:
+    driver: local
+    driver_opts:
+      type: none
+      device: /data/mft/postgres
+      o: bind
+
+  mft_timescale_data:
+    driver: local
+    driver_opts:
+      type: none
+      device: /data/mft/timescale
+      o: bind
+
+  mft_redis_data:
+    driver: local
+    driver_opts:
+      type: none
+      device: /data/mft/redis
+      o: bind
+
+  mft_logs:
+    driver: local
+    driver_opts:
+      type: none
+      device: /var/log/mft
+      o: bind
+
