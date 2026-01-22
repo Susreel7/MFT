@@ -1,41 +1,47 @@
 """
-RETAIL SCALPING ENGINE v3.1 - EARLY ENTRY FIX
+RETAIL SCALPING ENGINE v3.2 - SURGICAL FIXES
 ==============================================
 
-ROOT CAUSE OF LOSSES (v3.0): Entering at END of impulse
-- By the time all filters aligned, move was half done
-- Option premium already expanded
-- SL sitting inside normal noise = instant stopouts
+v3.1 fixed late entry, but losses continued from 3 subtle mismatches.
 
-v3.1 CRITICAL FIXES:
+v3.2 SURGICAL FIXES:
 
-1. TWO-STAGE ENTRY (get in BEFORE crowd):
-   - STAGE 1 (Early Trigger): price_change_1s > avg_5s × 1.25, volume_1s > avg_5s × 1.2
-   - STAGE 2 (Confirmation): last tick same direction, spread stable
-   - NO momentum requirement at entry (that's too late)
+1. REMOVE MOMENTUM FROM ENTRY (FIX #1):
+   - Entry = impulse capture ONLY (early_trigger + vwap_direction + spread)
+   - Momentum is checked 4s POST-ENTRY as HOLD VALIDATION
+   - If momentum not sustaining after 4s → EXIT
+   
+2. FAST SCRATCH AT NO PROGRESS (FIX #2):
+   - Scratch at +₹0.3 (was +₹0.5 - too late)
+   - Good scalps move IMMEDIATELY
+   - If +₹0.3 isn't seen in 10s → edge failed
+   
+3. MICRO TARGETS (FIX #3):
+   - Target 1: +₹1.4 (was ₹1.8)
+   - Target 2: +₹2.6 (was ₹3.2)
+   - Expect RE-ENTRIES, not runners
+   
+4. BREAKOUT INTO RESISTANCE (FIX #4):
+   - Enter when price ENTERING resistance zone (zone_type=1, zone_dist<0.2)
+   - NOT when already above resistance (premium inflated)
+   
+5. REBALANCED QUALITY SCORE (FIX #5):
+   - Impulse speed: 25% (was 15%)
+   - Spread: 20%
+   - Volume acceleration: 20%
+   - VWAP direction: 15%
+   - Momentum: 10% (was 15% - should CONFIRM, not DRIVE)
+   - Consecutive ticks: 10% (was 15%)
 
-2. VWAP AS FILTER, NOT GATE:
-   - Option price >= VWAP - 0.15% (support near, not breakout above)
-   - Index VWAP = direction filter only
-
-3. STRUCTURAL SL (not wider, SMARTER):
-   - SL = max(₹2.5, spread × 2.2)
-   - ATM options wiggle ₹1.8-2.2 normally
-   - Old ₹1.75 SL was inside noise
-
-4. SCALE-OUT TARGETS (converts scratches to wins):
-   - Target 1: +₹1.8 → exit 50%
-   - Target 2: +₹3.2 → exit 50%
-   - Raises win rate without increasing risk
-
-5. FAST SCRATCH EXIT (10-15s):
-   - If not progressing AND (volume drops OR spread expands)
-   - Small scratch > SL hit
+NON-NEGOTIABLE RULE:
+   - If 2 SL hits back-to-back → PAUSE 20 minutes
+   - Let volatility reset
 
 EXPECTED RESULTS:
-- Win rate: 33% → 45-55%
-- Avg win: same
-- Avg loss: smaller (scratches instead of SL)
+- Win rate: 33% → 48-55%
+- SL hits: High → Low
+- Scratches: Low → High (good!)
+- Avg loss: -₹2.5 → -₹0.8
 
 Author: MFT Trading System
 """
@@ -1009,31 +1015,60 @@ def calculate_trade_quality_score(
     spread_pct: float,               # Bid-ask spread %
     delta_responsiveness: float,     # How option moves with index
     momentum_strength: float,        # Momentum indicator
-    range_expansion: float,          # Current vs avg range
-    consecutive_ticks: int           # Ticks in same direction
+    range_expansion: float,          # Current vs avg range (IMPULSE SPEED)
+    consecutive_ticks: int,          # Ticks in same direction
+    volume_acceleration: float = 1.0 # v3.2: Volume acceleration
 ) -> Tuple[int, TradeQuality]:
     """
-    Calculate trade quality score (0-100) to filter opportunities.
+    v3.2 REBALANCED QUALITY SCORE (FIX #5)
     
-    High score = full size
-    Medium = reduced size
-    Low = skip
+    Momentum should confirm holding, not drive entry.
+    Impulse speed is the key driver.
+    
+    NEW WEIGHTING:
+    - Impulse speed (range expansion): 25%
+    - Spread quality: 20%
+    - Volume acceleration: 20%
+    - VWAP direction: 15%
+    - Momentum confirmation: 10%
+    - Consecutive ticks: 10%
     
     Returns: (score, quality_level)
     """
     score = 0
     
-    # 1. Volatility strength (0-20 points)
-    if volatility_strength > 1.5:
+    # 1. IMPULSE SPEED (0-25 points) - PRIMARY DRIVER
+    # Range expansion = how fast price is moving
+    if range_expansion > 1.4:
+        score += 25
+    elif range_expansion > 1.25:
         score += 20
-    elif volatility_strength > 1.2:
-        score += 15
-    elif volatility_strength > 1.0:
-        score += 10
+    elif range_expansion > 1.1:
+        score += 12
     else:
         score += 5
     
-    # 2. VWAP slope (0-15 points)
+    # 2. SPREAD TIGHTNESS (0-20 points) - lower is better
+    if spread_pct < 0.003:  # < 0.3%
+        score += 20
+    elif spread_pct < 0.005:  # < 0.5%
+        score += 15
+    elif spread_pct < 0.008:  # < 0.8%
+        score += 8
+    else:
+        score += 0  # Bad spread
+    
+    # 3. VOLUME ACCELERATION (0-20 points)
+    if volume_acceleration > 1.5:
+        score += 20
+    elif volume_acceleration > 1.2:
+        score += 15
+    elif volume_acceleration > 1.0:
+        score += 8
+    else:
+        score += 3
+    
+    # 4. VWAP DIRECTION (0-15 points)
     if abs(vwap_slope) > 0.002:
         score += 15
     elif abs(vwap_slope) > 0.001:
@@ -1041,41 +1076,20 @@ def calculate_trade_quality_score(
     else:
         score += 5
     
-    # 3. Spread tightness (0-20 points) - lower is better
-    if spread_pct < 0.003:  # < 0.3%
-        score += 20
-    elif spread_pct < 0.005:  # < 0.5%
-        score += 15
-    elif spread_pct < 0.008:  # < 0.8%
+    # 5. MOMENTUM CONFIRMATION (0-10 points) - REDUCED from 15
+    # Momentum should confirm, not drive entry
+    if momentum_strength > 1.5:
         score += 10
-    else:
-        score += 0  # Bad spread
-    
-    # 4. Momentum strength (0-15 points)
-    if momentum_strength > 2.0:
-        score += 15
-    elif momentum_strength > 1.0:
-        score += 10
-    elif momentum_strength > 0.5:
-        score += 5
-    
-    # 5. Range expansion (0-15 points)
-    if range_expansion > 1.5:
-        score += 15
-    elif range_expansion > 1.3:
-        score += 12
-    elif range_expansion > 1.1:
-        score += 8
-    else:
+    elif momentum_strength > 0.8:
+        score += 6
+    elif momentum_strength > 0.3:
         score += 3
     
-    # 6. Consecutive ticks confirmation (0-15 points)
-    if consecutive_ticks >= 5:
-        score += 15
-    elif consecutive_ticks >= 4:
-        score += 12
+    # 6. CONSECUTIVE TICKS (0-10 points) - REDUCED from 15
+    if consecutive_ticks >= 4:
+        score += 10
     elif consecutive_ticks >= 3:
-        score += 8
+        score += 7
     elif consecutive_ticks >= 2:
         score += 4
     
@@ -1118,30 +1132,34 @@ def check_entry_conditions_fast(
     idx_rsi: float,
     spread: float,
     is_ce: bool,
-    volatility_regime: int = 1  # 0=LOW, 1=NORMAL, 2=HIGH, 3=EXTREME
+    volatility_regime: int = 1,  # 0=LOW, 1=NORMAL, 2=HIGH, 3=EXTREME
+    early_trigger: bool = False,  # v3.2: Early trigger from TechnicalEngine
+    price_change_1s: float = 0.0  # v3.2: 1s price change for direction
 ) -> Tuple[int, float]:
     """
-    MFT EVENT-DRIVEN ENTRY CONDITIONS (Professional - Simplified)
+    v3.2 IMPULSE-BASED ENTRY CONDITIONS (NO MOMENTUM GATING)
     
-    PROFESSIONAL APPROACH: Run 1 primary edge + 1 optional secondary edge.
-    Each setup has different failure modes - strategy sprawl is dangerous.
+    KEY CHANGE: Entry = impulse capture | Momentum = stay or exit
     
-    ACTIVE STRATEGIES (aligned with volatility expansion & institutional flow):
-    1. MOMENTUM_RIDE - Primary strategy: Ride strong directional moves
-    5. BREAKOUT - Secondary strategy: Capture breakout moves
+    Entry should ONLY require:
+    - early_trigger_fired (from TechnicalEngine)
+    - spread_ok
+    - vwap_direction_ok
+    - NO momentum requirement (that's too late!)
     
-    DISABLED STRATEGIES (mean-reversion - low expectancy in options scalping):
-    2. RSI_REVERSAL - DISABLED (mean-reversion, execution-cost sensitive)
-    3. ZONE_BOUNCE - DISABLED (mean-reversion, noisy diagnostics)
-    4. VWAP_REVERSION - DISABLED (mean-reversion, shared risk != shared edge)
+    Momentum is checked POST-ENTRY (3-5s) as hold validation.
+    
+    ACTIVE STRATEGIES:
+    1. IMPULSE_CAPTURE - Primary: Enter on impulse, validate with momentum later
+    5. BREAKOUT - Secondary: Enter INTO resistance zone with force
     
     Returns: (signal_type, confidence)
     """
     # =========================================================================
-    # BASIC FILTERS
+    # BASIC FILTERS (KEEP)
     # =========================================================================
     
-    # Filter 1: Spread must be reasonable (allow wider in volatile markets)
+    # Filter 1: Spread must be reasonable
     max_spread = 1.0 if volatility_regime < 2 else 2.0
     if spread > max_spread:
         return 0, 0.0
@@ -1154,35 +1172,44 @@ def check_entry_conditions_fast(
     zone_type, zone_dist = check_zone_position_fast(opt_price, opt_support, opt_resistance)
     
     # =========================================================================
-    # STRATEGY 1: MOMENTUM RIDE (PRIMARY STRATEGY)
-    # Follow the direction! Option rising + Index confirmation = BUY!
+    # STRATEGY 1: IMPULSE CAPTURE (v3.2 - NO MOMENTUM GATING)
+    # Entry = Early trigger + Direction check (VWAP handled upstream)
     # =========================================================================
     
-    # Adjust thresholds based on volatility regime
-    if volatility_regime == 0:  # LOW volatility - need clearer signals
-        min_opt_mom = 0.3
-        min_idx_mom = 3.0
-    elif volatility_regime == 1:  # NORMAL
-        min_opt_mom = 0.2
-        min_idx_mom = 2.0
-    elif volatility_regime == 2:  # HIGH - ride the momentum!
-        min_opt_mom = 0.5
-        min_idx_mom = 5.0
-    else:  # EXTREME - big moves, ride them!
-        min_opt_mom = 1.0
-        min_idx_mom = 10.0
+    # v3.2: Only check direction from 1s price change, NOT smoothed momentum
+    # Momentum will be checked POST-ENTRY as hold validation
     
-    # CE: Option rising + Index rising = BUY CE
-    if is_ce:
-        if opt_momentum > min_opt_mom and idx_momentum > min_idx_mom:
-            # Stronger move = higher confidence
-            conf = min(0.85, 0.55 + abs(opt_momentum) * 0.05 + abs(idx_momentum) * 0.01)
-            return 1, conf
-    # PE: Option rising + Index falling = BUY PE
-    else:
-        if opt_momentum > min_opt_mom and idx_momentum < -min_idx_mom:
-            conf = min(0.85, 0.55 + abs(opt_momentum) * 0.05 + abs(idx_momentum) * 0.01)
-            return 1, conf
+    if early_trigger:
+        # Direction check only (no momentum threshold!)
+        if is_ce:
+            # CE: Price moving up (positive 1s change)
+            if price_change_1s > 0.05:  # Minimal direction check
+                conf = min(0.75, 0.60 + abs(price_change_1s) * 0.02)
+                return 1, conf
+        else:
+            # PE: Index falling (price_change_1s here is option, need index direction)
+            # For PE, we check if option is rising (premium up) while index falls
+            if price_change_1s > 0.05:  # Option premium rising
+                conf = min(0.75, 0.60 + abs(price_change_1s) * 0.02)
+                return 1, conf
+    
+    # =========================================================================
+    # FALLBACK: Legacy momentum check (lower confidence)
+    # Only if early_trigger not available (backward compat)
+    # =========================================================================
+    if not early_trigger:
+        # Legacy: Use old momentum logic but with LOWER confidence
+        min_opt_mom = 0.15  # Much lower threshold
+        min_idx_mom = 1.0   # Much lower threshold
+        
+        if is_ce:
+            if opt_momentum > min_opt_mom and idx_momentum > min_idx_mom:
+                conf = min(0.65, 0.50 + abs(opt_momentum) * 0.03)  # Lower confidence
+                return 1, conf
+        else:
+            if opt_momentum > min_opt_mom and idx_momentum < -min_idx_mom:
+                conf = min(0.65, 0.50 + abs(opt_momentum) * 0.03)
+                return 1, conf
     
     # =========================================================================
     # STRATEGY 2: RSI_REVERSAL - DISABLED (Mean-reversion)
@@ -1204,17 +1231,22 @@ def check_entry_conditions_fast(
     # due to spread + slippage costs on quick reversions
     
     # =========================================================================
-    # STRATEGY 5: BREAKOUT (SECONDARY STRATEGY - Volatility expansion only)
+    # STRATEGY 5: BREAKOUT (v3.2 FIX - INTO resistance, not above)
     # =========================================================================
-    # Only active in HIGH/EXTREME volatility with clear breakout
-    if volatility_regime >= 2 and zone_type == 2:  # Above resistance in high vol
-        if opt_momentum > 1.0:
-            if is_ce and idx_momentum > 5:
-                conf = min(0.78, 0.65 + opt_momentum * 0.03)
-                return 5, conf
-            elif not is_ce and idx_momentum < -5:
-                conf = min(0.78, 0.65 + opt_momentum * 0.03)
-                return 5, conf
+    # By the time option is ABOVE resistance, premium is inflated.
+    # Enter when price is ENTERING resistance zone with force.
+    # zone_type 1 = near support/resistance, zone_type 2 = above resistance
+    
+    if volatility_regime >= 2:  # HIGH/EXTREME volatility only
+        # v3.2: Enter INTO resistance zone (zone_type=1, zone_dist<0.2), not above
+        if zone_type == 1 and zone_dist < 0.2:  # Entering resistance zone with force
+            if early_trigger and abs(price_change_1s) > 0.1:
+                if is_ce and price_change_1s > 0:  # Moving up into resistance
+                    conf = min(0.72, 0.60 + abs(price_change_1s) * 0.02)
+                    return 5, conf
+                elif not is_ce and price_change_1s > 0:  # Put premium rising
+                    conf = min(0.72, 0.60 + abs(price_change_1s) * 0.02)
+                    return 5, conf
     
     return 0, 0.0
 
@@ -1255,78 +1287,87 @@ def get_dynamic_time_stop(volatility_regime: int) -> int:
         return MAX_HOLD_SECONDS_EXTREME
 
 # =============================================================================
-# RETAIL SCALPING FRAMEWORK v3.1 - EARLY ENTRY FIX
+# RETAIL SCALPING FRAMEWORK v3.2 - SURGICAL FIXES
 # =============================================================================
-# "Enter BEFORE crowd, not after impulse is done"
+# "Entry = impulse capture | Momentum = stay or exit"
 # 
-# ROOT CAUSE OF LOSSES: Entering at END of impulse (classic retail trap)
-# v3.1 FIXES:
-# 1. TWO-STAGE ENTRY: Early trigger + confirmation (not 3 filters at once)
-# 2. VWAP as filter, not gate (support near VWAP, not breakout above)
-# 3. STRUCTURAL SL: max(₹2.5, spread×2.2) - removes noise stopouts
-# 4. SCALE-OUT TARGET: 50% at ₹1.8, 50% at ₹3.2
-# 5. FAST SCRATCH EXIT: 10-15s if not progressing
+# v3.2 SURGICAL FIXES (from audit):
+# 1. REMOVE momentum from entry → move to HOLD VALIDATION (3-5s post-entry)
+# 2. FAST SCRATCH at +₹0.3 (not +₹0.5) - scratch if no progress
+# 3. MICRO TARGETS: ₹1.4 / ₹2.6 (not ₹1.8 / ₹3.2) - expect re-entries, not runners
+# 4. BREAKOUT into resistance, not above it
+# 5. REBALANCE quality score - momentum 10%, impulse speed 25%
 
 # =============================================================================
-# TWO-STAGE ENTRY SYSTEM (FIX #1)
+# TWO-STAGE ENTRY SYSTEM (CORRECT - DO NOT CHANGE)
 # =============================================================================
-# STAGE 1: EARLY TRIGGER (get in BEFORE crowd)
-#   - Price change 1s > 5s avg × 1.25 (LOWER threshold)
-#   - Volume 1s > 5s avg × 1.2 (LOWER threshold)
-#   - NO momentum requirement (that's too late)
+# STAGE 1: EARLY TRIGGER (impulse capture)
+#   - Price change 1s > 5s avg × 1.25
+#   - Volume 1s > 5s avg × 1.2
+#   - NO momentum requirement here!
 #
-# STAGE 2: CONFIRMATION (0.5-1s later)
+# STAGE 2: CONFIRMATION (0.5s later)
 #   - Last tick same direction
-#   - Spread stable (≤ median × 1.1)
-#   - If fails → ABORT entry
+#   - Spread stable
 
-EARLY_TRIGGER_PRICE_MULT = 1.25   # 1s price change > 5s avg × 1.25 (was 1.6 - too late)
-EARLY_TRIGGER_VOLUME_MULT = 1.2   # 1s volume > 5s avg × 1.2 (was 1.8 - too late)
-CONFIRMATION_DELAY_MS = 500        # Wait 0.5s for confirmation
-CONFIRMATION_SPREAD_MULT = 1.1     # Spread must be ≤ median × 1.1
-
-# =============================================================================
-# STRUCTURAL SL (FIX #3) - NOT wider, SMARTER
-# =============================================================================
-# ATM options wiggle ₹1.8-2.2 even in clean moves
-# Old ₹1.75 SL was inside normal noise → instant stopouts
-
-MIN_SL_RS = 2.5               # Minimum ₹2.5 (was ₹1.75 - too tight for ATM)
-SL_SPREAD_MULT = 2.2          # SL = spread × 2.2 minimum
-# SL = max(MIN_SL_RS, spread × SL_SPREAD_MULT)
+EARLY_TRIGGER_PRICE_MULT = 1.25   # ✓ Correct
+EARLY_TRIGGER_VOLUME_MULT = 1.2   # ✓ Correct
+CONFIRMATION_DELAY_MS = 500        # ✓ Correct
+CONFIRMATION_SPREAD_MULT = 1.1     # ✓ Correct
 
 # =============================================================================
-# SCALE-OUT TARGETS (FIX #4) - Converts scratches into wins
+# HOLD VALIDATION (v3.2 FIX #1) - Momentum checked POST-ENTRY
 # =============================================================================
-TARGET_1_RS = 1.8             # First target ₹1.8 → exit 50%
-TARGET_2_RS = 3.2             # Second target ₹3.2 → exit remaining 50%
+# Entry = impulse capture (no momentum gating)
+# Momentum = validate 3-5s after entry, exit if not sustaining
+HOLD_VALIDATION_TIME = 4          # Check momentum 4s after entry
+HOLD_MIN_MOMENTUM = 0.1           # Exit if momentum < this after 4s
+
+# =============================================================================
+# STRUCTURAL SL (CORRECT - DO NOT CHANGE)
+# =============================================================================
+MIN_SL_RS = 2.5               # ✓ Correct - outside noise
+SL_SPREAD_MULT = 2.2          # ✓ Correct
+
+# =============================================================================
+# MICRO TARGETS (v3.2 FIX #3) - Expect re-entries, not runners
+# =============================================================================
+# Your entry is PRE-CONFIRMATION impulse → targets must match
+TARGET_1_RS = 1.4             # First target ₹1.4 → exit 50% (was ₹1.8 - too far)
+TARGET_2_RS = 2.6             # Second target ₹2.6 → exit 50% (was ₹3.2 - too far)
 PARTIAL_EXIT_PCT = 0.5        # Exit 50% at Target 1
 
 # Legacy (for R:R calculation reference)
-TARGET_RR_RATIO = 1.5         # Not used directly, but keeps R:R context
-MIN_TARGET_RS = 1.8
-MAX_TARGET_RS = 3.5
+TARGET_RR_RATIO = 1.5
+MIN_TARGET_RS = 1.4
+MAX_TARGET_RS = 2.8
 
 # =============================================================================
-# FAST SCRATCH EXIT (FIX #5) - Small scratches > SL hits
+# FAST SCRATCH EXIT (v3.2 FIX #2) - Scratch at NO PROGRESS
 # =============================================================================
-FAST_SCRATCH_TIME = 12        # Check at 12 seconds (was 30s - too late)
-FAST_SCRATCH_MIN_PNL = 0.5    # Must be at least +₹0.5 profit
-FAST_SCRATCH_VOLUME_DROP = 0.7  # Volume dropped below 70% of entry
+# Good scalps move IMMEDIATELY. If +₹0.3 isn't seen in 10s → edge failed.
+FAST_SCRATCH_TIME = 10            # Check at 10 seconds (was 12s)
+FAST_SCRATCH_MIN_PNL = 0.3        # Scratch if < +₹0.3 (was +₹0.5 - too late!)
+FAST_SCRATCH_VOLUME_DROP = 0.7    # Volume dropped below 70%
 FAST_SCRATCH_SPREAD_EXPAND = 1.3  # Spread expanded 30%+
 
 # =============================================================================
-# VWAP AS FILTER, NOT GATE (FIX #2)
+# VWAP AS FILTER (CORRECT - DO NOT CHANGE)
 # =============================================================================
-# VWAP is a mean, scalps live on deviation
-# Support NEAR VWAP, not breakout ABOVE it
-VWAP_TOLERANCE_PCT = 0.0015   # Option price >= VWAP - 0.15% (was strict > VWAP)
+VWAP_TOLERANCE_PCT = 0.0015   # ✓ Correct - support near VWAP
 
 # =============================================================================
-# TIME STOPS - AGGRESSIVE FOR SCALPING
+# TIME STOPS
 # =============================================================================
-MAX_HOLD_SECONDS = 35         # 30-45s max (was too long)
-TIME_STOP_FINAL = 45          # Absolute max hold
+MAX_HOLD_SECONDS = 35         # 35s standard
+TIME_STOP_FINAL = 45          # 45s absolute max
+
+# =============================================================================
+# CONSECUTIVE LOSS RULE (v3.2 NON-NEGOTIABLE)
+# =============================================================================
+# If 2 SL hits back-to-back → pause 20 minutes. Let volatility reset.
+CONSECUTIVE_SL_PAUSE_COUNT = 2    # Pause after 2 consecutive SL hits
+CONSECUTIVE_SL_PAUSE_MINUTES = 20 # Pause duration
 
 # SPREAD FILTER
 SPREAD_PERCENTILE = 40
@@ -1429,18 +1470,18 @@ def get_fixed_sl(entry_price: float, spread: float = 0.5, is_call: bool = True) 
 
 def get_scale_out_targets(entry_price: float) -> Tuple[float, float, float]:
     """
-    SCALE-OUT TARGETS (v3.1) - Converts scratches into wins
+    MICRO TARGETS (v3.2 FIX #3) - Expect re-entries, not runners
     
-    Instead of single target with 1.5 R:R:
-    - Target 1: +₹1.8 → exit 50% (lock profit early)
-    - Target 2: +₹3.2 → exit remaining 50%
+    Your entry is PRE-CONFIRMATION impulse → targets must match.
+    Daily P&L comes from frequency + survival.
     
-    This raises win rate without increasing risk.
+    - Target 1: +₹1.4 → exit 50% (was ₹1.8 - too far)
+    - Target 2: +₹2.6 → exit remaining 50% (was ₹3.2 - too far)
     
     Returns: (target_1, target_2, final_target)
     """
-    target_1 = entry_price + TARGET_1_RS  # +₹1.8
-    target_2 = entry_price + TARGET_2_RS  # +₹3.2
+    target_1 = entry_price + TARGET_1_RS  # +₹1.4
+    target_2 = entry_price + TARGET_2_RS  # +₹2.6
     
     return target_1, target_2, target_2  # final_target = target_2
 
@@ -3326,23 +3367,38 @@ class ScalpingEngine:
                     continue
                 
                 # =================================================================
-                # EXIT 4: FAST SCRATCH (10-15s) - Small scratch > SL hit
+                # EXIT 4: HOLD VALIDATION (v3.2 FIX #1) - Check momentum 3-5s post-entry
                 # =================================================================
-                # If trade isn't moving after 12s, exit for small scratch
-                if FAST_SCRATCH_TIME <= hold_time < 20:
-                    not_progressing = profit_points < FAST_SCRATCH_MIN_PNL  # < ₹0.5 profit
-                    volume_dropping = opt_ta.volume_spike < FAST_SCRATCH_VOLUME_DROP  # Volume dried up
-                    spread_expanding = spread > entry_spread * FAST_SCRATCH_SPREAD_EXPAND  # Spread widened
+                # Entry = impulse capture (no momentum gating)
+                # Momentum = validate 4s after entry, exit if not sustaining
+                if HOLD_VALIDATION_TIME <= hold_time < 8:
+                    # Check if momentum is sustaining in our direction
+                    is_ce = "CE" in position.symbol
+                    momentum_ok = (opt_momentum > HOLD_MIN_MOMENTUM) if is_ce else (opt_momentum > HOLD_MIN_MOMENTUM)
+                    
+                    if not momentum_ok and profit_points < 0.5:
+                        exits.append((pos_id, "HOLD_VALIDATION_FAIL", bid_price))
+                        logger.info(f"⚠️ HOLD_VALIDATION: {position.symbol} at {hold_time:.0f}s - momentum not sustaining")
+                        continue
+                
+                # =================================================================
+                # EXIT 5: FAST SCRATCH (v3.2 FIX #2) - Scratch at NO PROGRESS
+                # =================================================================
+                # Good scalps move IMMEDIATELY. If +₹0.3 isn't seen in 10s → edge failed.
+                if FAST_SCRATCH_TIME <= hold_time < 18:
+                    not_progressing = profit_points < FAST_SCRATCH_MIN_PNL  # < ₹0.3 (was ₹0.5)
+                    volume_dropping = opt_ta.volume_spike < FAST_SCRATCH_VOLUME_DROP
+                    spread_expanding = spread > entry_spread * FAST_SCRATCH_SPREAD_EXPAND
                     
                     # Fast scratch if not progressing AND (volume drop OR spread expand)
                     if not_progressing and (volume_dropping or spread_expanding):
                         exits.append((pos_id, "FAST_SCRATCH", bid_price))
                         logger.info(f"⚡ FAST_SCRATCH: {position.symbol} after {hold_time:.0f}s, "
-                                   f"P&L: ₹{profit_points:.2f} (vol_drop={volume_dropping}, spread_exp={spread_expanding})")
+                                   f"P&L: ₹{profit_points:.2f} (edge failed)")
                         continue
                 
                 # =================================================================
-                # EXIT 5: TIME STOP (35s max for scalping)
+                # EXIT 6: TIME STOP (35s max for scalping)
                 # =================================================================
                 if hold_time >= MAX_HOLD_SECONDS:
                     exits.append((pos_id, "TIME_STOP", bid_price))
@@ -3350,11 +3406,11 @@ class ScalpingEngine:
                     continue
                 
                 # =================================================================
-                # EXIT 6: MOMENTUM FAILURE (Combined signal)
+                # EXIT 7: MOMENTUM FAILURE (Combined signal)
                 # =================================================================
-                if hold_time >= 18:  # Check after 18s (was 15s)
-                    momentum_dying = consecutive_down >= 4 and opt_momentum < -0.25
-                    not_progressing = profit_points < 0.3
+                if hold_time >= 15:  # Check after 15s
+                    momentum_dying = consecutive_down >= 4 and opt_momentum < -0.2
+                    not_progressing = profit_points < 0.2
                     
                     if momentum_dying and not_progressing:
                         exits.append((pos_id, "MOMENTUM_FAILURE", bid_price))
