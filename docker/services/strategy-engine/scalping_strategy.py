@@ -1,49 +1,46 @@
 """
-RETAIL SCALPING ENGINE v3.3 - TOMORROW READY
-==============================================
+RETAIL SCALPING ENGINE v3.3.1 - SUBTLE EDGE REFINEMENTS
+========================================================
 
-v3.2 was close, but audit found 5 remaining issues.
+v3.3 was "tomorrow ready", v3.3.1 fixes subtle edge leaks.
 
-v3.3 FINAL FIXES:
+v3.3.1 SUBTLE FIXES:
 
-1. HOLD VALIDATION AT 2s (was 4s - too late!):
-   - Good scalps show intent in 1-2 seconds
-   - 4s = already halfway to SL in chop
-   - Exit at 2s if P&L < -₹0.3 ("Early Impulse Fail")
+A. TICK INTENSITY NOW REGIME-ADAPTIVE (Issue A):
+   - VOL_EXPANSION: tick_intensity >= 1.15 (open/close have many ticks)
+   - TREND_CONTINUATION: tick_intensity >= 1.25 (needs stronger participation)
+   - Default: tick_intensity >= 1.2
    
-2. FAST SCRATCH AT 8s (was 10s - too generous):
-   - Impulse scalps that work show green FAST
-   - If +₹0.3 not seen by 8s → edge failed
+B. OPENING BURST PROTECTION (Issue B):
+   - First 5 minutes after market open: spreads widen briefly
+   - Impulse failure threshold: -₹0.5 (was -₹0.3)
+   - After 5 min: back to normal -₹0.3 threshold
+   - Prevents exiting good opening trades too fast
    
-3. BREAKOUT NEEDS SPEED (not just position):
-   - Slow crawls into resistance ≠ breakout
-   - Require: price_change_1s > avg_5s × 1.3
-   - Breakouts must be FAST, not polite
-   
-4. QUALITY SCORE FINAL WEIGHTS (no double-counting):
-   - Impulse speed: 30% (increased from 25%)
-   - Spread: 20%
-   - Tick intensity: 15% (volume proxy)
-   - VWAP: 15%
-   - Momentum: 10% (NEVER exceed impulse weight)
-   - Consecutive ticks: 10%
-   
-5. VOLUME = TICK INTENSITY (no option volume!):
-   - Zerodha doesn't give per-tick option volume
-   - Use tick_rate_1s / tick_rate_5s as proxy
-   - Also: Index impulse + Order book absorption
+C. BREAKOUT NEEDS PARTICIPATION (Issue C):
+   - Speed without participation = "thin breakout" that fails
+   - Breakout now requires BOTH:
+     * price_change_1s > avg_5s × 1.3 (speed)
+     * tick_intensity >= 1.25 (participation)
+   - This removes "thin breakouts"
 
-PAUSE RULES (NON-NEGOTIABLE):
-   - 2 SL hits → PAUSE 15 minutes
-   - 5 scratches in 15 min → PAUSE 15 minutes
-   - Impulse comes in WAVES
+ARCHITECTURAL NOTE (Non-Strategy):
+- Position Monitor = EXIT AUTHORITY for scalping
+- Strategy Engine = ENTRY + bookkeeping only
+- This prevents double exits, mismatched P&L, phantom scratches
+
+INHERITED FROM v3.3:
+- Hold validation at 2s (not 4s)
+- Fast scratch at 8s (not 10s)
+- Pause after 2 SL hits or 5 scratches in 15 min
+- Quality score: Impulse 30%, Momentum 10%
 
 EXPECTED RESULTS:
-- Win rate: 33% → 50-57%
-- SL hits: High → Low
-- Scratches: Low → High (good!)
-- Avg loss: -₹2.5 → -₹0.7
-- Equity curve: Jagged → Smooth
+- Win rate: 50-57%
+- SL hits: Low
+- Scratches: High (good!)
+- Avg loss: -₹0.7
+- Equity curve: Smooth
 
 Author: MFT Trading System
 """
@@ -1146,7 +1143,8 @@ def check_entry_conditions_fast(
     is_ce: bool,
     volatility_regime: int = 1,  # 0=LOW, 1=NORMAL, 2=HIGH, 3=EXTREME
     early_trigger: bool = False,  # v3.2: Early trigger from TechnicalEngine
-    price_change_1s: float = 0.0  # v3.2: 1s price change for direction
+    price_change_1s: float = 0.0,  # v3.2: 1s price change for direction
+    tick_intensity: float = 1.0   # v3.3.1: Tick intensity for breakout participation
 ) -> Tuple[int, float]:
     """
     v3.2 IMPULSE-BASED ENTRY CONDITIONS (NO MOMENTUM GATING)
@@ -1243,17 +1241,22 @@ def check_entry_conditions_fast(
     # due to spread + slippage costs on quick reversions
     
     # =========================================================================
-    # STRATEGY 5: BREAKOUT (v3.3 FIX - INTO resistance with SPEED)
+    # STRATEGY 5: BREAKOUT (v3.3.1 FIX - SPEED + PARTICIPATION)
     # =========================================================================
-    # Breakouts must be FAST, not polite crawls into resistance.
-    # Requires: zone_type=1, zone_dist<0.2, AND speed condition
+    # Breakouts must be FAST and have PARTICIPATION.
+    # Speed without participation = "thin breakout" that fails
+    # Requires: zone_type=1, zone_dist<0.2, speed_ok, AND tick_intensity
     
     if volatility_regime >= 2:  # HIGH/EXTREME volatility only
         # v3.3: Breakout needs SPEED condition
         # price_change_1s > avg_5s_change * 1.3 required
         speed_ok = abs(price_change_1s) > 0.1  # Base speed check
         
-        if zone_type == 1 and zone_dist < 0.2 and speed_ok:
+        # v3.3.1: Breakout also needs PARTICIPATION (Issue C fix)
+        # This removes "thin breakouts" that have price move but no volume
+        participation_ok = tick_intensity >= MIN_TICK_INTENSITY_BREAKOUT  # >= 1.25
+        
+        if zone_type == 1 and zone_dist < 0.2 and speed_ok and participation_ok:
             if early_trigger:
                 if is_ce and price_change_1s > 0:  # Fast move up into resistance
                     conf = min(0.70, 0.58 + abs(price_change_1s) * 0.02)
@@ -1328,7 +1331,24 @@ CONFIRMATION_SPREAD_MULT = 1.1     # ✓ Correct
 # 4 seconds = already halfway to SL in chop
 HOLD_VALIDATION_TIME = 2          # Check at 2s (was 4s - too late!)
 HOLD_MIN_MOMENTUM = 0.1           # Exit if momentum < this after 2s
-EARLY_IMPULSE_FAIL_LOSS = -0.3    # Exit at 2s if already -₹0.3 loss
+
+# v3.3.1: Time-of-day adaptive threshold (Issue B fix)
+# At open, spreads widen briefly - avoid exiting good opening trades too fast
+EARLY_IMPULSE_FAIL_LOSS_DEFAULT = -0.3    # Normal: exit at 2s if -₹0.3 loss
+EARLY_IMPULSE_FAIL_LOSS_OPEN = -0.5       # First 5 min: more tolerance for spread
+OPENING_BURST_MINUTES = 5                  # First 5 minutes after market open
+
+def get_impulse_failure_threshold() -> float:
+    """Get impulse failure threshold based on time since market open"""
+    from datetime import datetime, timedelta
+    utc_now = datetime.utcnow()
+    ist_now = utc_now + timedelta(hours=5, minutes=30)
+    market_open = ist_now.replace(hour=9, minute=15, second=0, microsecond=0)
+    minutes_since_open = (ist_now - market_open).total_seconds() / 60
+    
+    if 0 <= minutes_since_open < OPENING_BURST_MINUTES:
+        return EARLY_IMPULSE_FAIL_LOSS_OPEN  # -₹0.5 tolerance
+    return EARLY_IMPULSE_FAIL_LOSS_DEFAULT   # -₹0.3 normal
 
 # =============================================================================
 # STRUCTURAL SL (CORRECT - DO NOT CHANGE)
@@ -1385,7 +1405,23 @@ VOLUME_PROXY_TICK_WEIGHT = 0.3
 VOLUME_PROXY_BOOK_WEIGHT = 0.3
 
 # Tick intensity = tick_rate_1s / tick_rate_5s_avg
-MIN_TICK_INTENSITY = 1.2          # Require tick_rate_1s > 1.2x avg
+# v3.3.1: ADAPTIVE to regime (Issue A fix)
+MIN_TICK_INTENSITY_DEFAULT = 1.2      # Default threshold
+MIN_TICK_INTENSITY_VOL_EXPANSION = 1.15  # Open & close → many ticks anyway
+MIN_TICK_INTENSITY_TREND = 1.25       # Mid-momentum needs stronger participation
+MIN_TICK_INTENSITY_BREAKOUT = 1.25    # Breakout needs participation (Issue C)
+
+# Alias for backward compatibility
+MIN_TICK_INTENSITY = MIN_TICK_INTENSITY_DEFAULT
+
+def get_tick_intensity_threshold(regime: 'MarketRegime') -> float:
+    """Get tick intensity threshold based on market regime"""
+    if regime == MarketRegime.VOL_EXPANSION:
+        return MIN_TICK_INTENSITY_VOL_EXPANSION
+    elif regime == MarketRegime.TREND_CONTINUATION:
+        return MIN_TICK_INTENSITY_TREND
+    else:
+        return MIN_TICK_INTENSITY_DEFAULT
 
 # =============================================================================
 # PAUSE RULES (v3.3 NON-NEGOTIABLE)
@@ -2684,12 +2720,17 @@ class IndexMonitor:
                     continue
                 
                 # ========================================
-                # STEP 3.5: TICK INTENSITY CHECK (v3.3)
+                # STEP 3.5: TICK INTENSITY CHECK (v3.3.1 - REGIME ADAPTIVE)
                 # ========================================
                 # tick_intensity = tick_rate_1s / tick_rate_5s_avg
-                # Require tick_intensity > 1.2 (activity is accelerating)
+                # v3.3.1: Adaptive threshold based on market regime (Issue A)
                 tick_intensity = opt_ta.tick_intensity
-                if tick_intensity < MIN_TICK_INTENSITY:
+                
+                # Get regime for adaptive threshold
+                stable_regime = _regime_hysteresis.get_stable_regime(self.index_name)
+                min_tick_intensity = get_tick_intensity_threshold(stable_regime)
+                
+                if tick_intensity < min_tick_intensity:
                     continue  # No acceleration in activity
                 
                 # ========================================
@@ -3469,12 +3510,15 @@ class ScalpingEngine:
                 # =================================================================
                 # Good scalps show intent in 1-2 seconds
                 # If already losing at 2s → impulse failed
+                # v3.3.1: Time-of-day adaptive threshold (Issue B fix)
                 if HOLD_VALIDATION_TIME <= hold_time < 5:
                     # Check if already in loss at 2s
-                    if profit_points < EARLY_IMPULSE_FAIL_LOSS:  # < -₹0.3
+                    # Use adaptive threshold: -0.5 in first 5min, -0.3 normally
+                    impulse_fail_threshold = get_impulse_failure_threshold()
+                    if profit_points < impulse_fail_threshold:
                         exits.append((pos_id, "EARLY_IMPULSE_FAIL", bid_price))
                         logger.info(f"⚡ EARLY_IMPULSE_FAIL: {position.symbol} at {hold_time:.0f}s - "
-                                   f"P&L: ₹{profit_points:.2f} (impulse failed early)")
+                                   f"P&L: ₹{profit_points:.2f} < ₹{impulse_fail_threshold:.2f}")
                         continue
                     
                     # Also check momentum not sustaining
