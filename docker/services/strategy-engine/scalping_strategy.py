@@ -1794,6 +1794,16 @@ class Position:
     entry_atr: float = 0.0
     volatility_regime: int = 1
     
+    # =================================================================
+    # v3.3.1: DIAGNOSTIC FIELDS FOR POST-TRADE ANALYSIS
+    # =================================================================
+    # These fields are critical for tuning after ~50 trades
+    tick_intensity_at_entry: float = 0.0    # tick_rate_1s / tick_rate_5s at entry
+    spread_at_entry: float = 0.0            # Bid-ask spread at entry
+    index_1s_delta_at_entry: float = 0.0    # Index 1s price change at entry
+    time_to_first_profit: float = 0.0       # Seconds to reach +₹0.3 (or -1 if never)
+    max_profit_time: float = 0.0            # Seconds to reach highest price
+    
     def to_dict(self) -> Dict:
         # Calculate lot size based on index
         lot_size = INDICES.get(self.index, {}).get('lot_size', 75)
@@ -1827,7 +1837,13 @@ class Position:
             'net_pnl': round(self.net_pnl, 2),
             'exit_reason': self.exit_reason,
             'entry_atr': round(self.entry_atr, 2),
-            'volatility': volatility_names.get(self.volatility_regime, "NORMAL")
+            'volatility': volatility_names.get(self.volatility_regime, "NORMAL"),
+            # v3.3.1: Diagnostic fields for post-trade analysis
+            'tick_intensity_at_entry': round(self.tick_intensity_at_entry, 2),
+            'spread_at_entry': round(self.spread_at_entry, 2),
+            'index_1s_delta_at_entry': round(self.index_1s_delta_at_entry, 4),
+            'time_to_first_profit': round(self.time_to_first_profit, 1),
+            'max_profit_time': round(self.max_profit_time, 1)
         }
 
 
@@ -1933,7 +1949,11 @@ class OrderManagementSystem:
     def open_position(self, order: Order, index: str, strike: int, option_type: str,
                       pattern: str, target: float, stop_loss: float, 
                       index_entry_price: float = 0.0,
-                      entry_atr: float = 0.0, volatility_regime: int = 1) -> Position:
+                      entry_atr: float = 0.0, volatility_regime: int = 1,
+                      # v3.3.1: Diagnostic fields
+                      tick_intensity: float = 0.0,
+                      spread_at_entry: float = 0.0,
+                      index_1s_delta: float = 0.0) -> Position:
         """Create position from filled order with ATR-based dynamic targets"""
         with self._lock:
             self.position_counter += 1
@@ -1958,7 +1978,13 @@ class OrderManagementSystem:
                 trailing_stop_active=False,
                 pattern=pattern,
                 entry_atr=entry_atr,
-                volatility_regime=volatility_regime
+                volatility_regime=volatility_regime,
+                # v3.3.1: Diagnostic fields
+                tick_intensity_at_entry=tick_intensity,
+                spread_at_entry=spread_at_entry,
+                index_1s_delta_at_entry=index_1s_delta,
+                time_to_first_profit=-1.0,  # Will be set when +0.3 is reached
+                max_profit_time=0.0
             )
             
             self.positions[position_id] = position
@@ -1974,14 +2000,26 @@ class OrderManagementSystem:
             return position
     
     def update_position_price(self, position_id: str, current_price: float) -> None:
-        """Update position with current market price"""
+        """Update position with current market price and diagnostic tracking"""
         with self._lock:
             if position_id not in self.positions:
                 return
             
             position = self.positions[position_id]
+            old_price = position.current_price
             position.current_price = current_price
             position.unrealized_pnl = (current_price - position.entry_price) * position.quantity
+            
+            # v3.3.1: Track time_to_first_profit (+₹0.3)
+            profit_points = current_price - position.entry_price
+            if position.time_to_first_profit < 0 and profit_points >= 0.3:
+                # First time reaching +₹0.3
+                position.time_to_first_profit = time.time() - position.entry_time
+            
+            # Track max_profit_time (when highest price was reached)
+            if current_price > position.highest_price:
+                position.highest_price = current_price
+                position.max_profit_time = time.time() - position.entry_time
     
     def close_position(self, position_id: str, exit_price: float, reason: str) -> Optional[Position]:
         """Close position and calculate final P&L"""
@@ -2843,6 +2881,7 @@ class IndexMonitor:
                         'idx_ema_bullish': idx_ema_bullish,
                         'idx_ema_bearish': idx_ema_bearish,
                         'idx_range_expansion': idx_range_expansion,
+                        'idx_price_change_1s': self.index_ta.price_change_1s if hasattr(self.index_ta, 'price_change_1s') else 0.0,  # v3.3.1
                         # Trade info
                         'spread': spread,
                         'consecutive_up': consecutive_up,
@@ -3339,6 +3378,13 @@ class ScalpingEngine:
             actual_target = order.filled_price + target_points
             actual_sl = order.filled_price - sl_points
             
+            # v3.3.1: Get diagnostic fields from indicators
+            tick_intensity = indicators.get('tick_intensity', 0.0)
+            index_1s_delta = indicators.get('idx_price_change_1s', 0.0)
+            if index_1s_delta == 0.0:
+                # Fallback: calculate from index TA if available
+                index_1s_delta = monitor.index_ta.price_change_1s if hasattr(monitor.index_ta, 'price_change_1s') else 0.0
+            
             position = self.oms.open_position(
                 order=order,
                 index=index_name,
@@ -3349,7 +3395,11 @@ class ScalpingEngine:
                 stop_loss=actual_sl,
                 index_entry_price=monitor.spot_price,
                 entry_atr=opt_ta.atr,
-                volatility_regime=opt_ta.volatility_regime
+                volatility_regime=opt_ta.volatility_regime,
+                # v3.3.1: Diagnostic fields
+                tick_intensity=tick_intensity,
+                spread_at_entry=spread,
+                index_1s_delta=index_1s_delta
             )
             
             self.last_trade_times[index_name] = time.time()
