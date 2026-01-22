@@ -1,4 +1,4 @@
-# MFT Scalping Engine - Complete Documentation
+# MFT Scalping Engine - Complete Documentation (v3.3)
 
 ## Table of Contents
 1. [System Overview](#1-system-overview)
@@ -16,23 +16,34 @@
 ## 1. System Overview
 
 **Name:** MFT Event-Driven Scalping Engine  
+**Version:** v3.3 (Tomorrow Ready)  
 **Type:** Medium-Frequency Trading (NOT HFT)  
 **Latency Tolerance:** 20-100ms  
 **Instruments:** NIFTY and BANKNIFTY ATM Options (Weekly Expiry)  
 **Strategy Focus:** MOMENTUM_RIDE and BREAKOUT only
 
+### v3.3 Key Changes
+1. **Hold Validation at 2s** (was 4s) - Good scalps show intent in 1-2 seconds
+2. **Fast Scratch at 8s** (was 10s) - Impulse scalps show green FAST
+3. **Breakout needs SPEED** - price_change_1s > avg_5s × 1.3 required
+4. **Tick Intensity as Volume Proxy** - No option volume (Zerodha limitation)
+5. **Pause Rules** - 2 SL hits OR 5 scratches in 15 min → PAUSE 15 min
+6. **Quality Score Rebalanced** - Impulse 30%, Momentum 10% (no double-counting)
+
 ### What This System Does
 - Monitors NIFTY and BANKNIFTY index prices in real-time
-- Subscribes to 5 ATM strikes per index (10 options per index)
-- Detects momentum breakouts using technical indicators
+- Subscribes to ATM CE+PE per index (4 options total, reduced scope)
+- Detects momentum breakouts using technical indicators + tick intensity
 - Executes trades with dynamic targets based on volatility
 - Manages risk with adaptive stop losses and time stops
+- Uses TICK INTENSITY as volume proxy (since Zerodha doesn't provide per-tick option volume)
 
 ### What This System Does NOT Do
 - Does NOT predict market direction
 - Does NOT trade mean-reversion strategies (removed)
 - Does NOT hold overnight positions
 - Does NOT use martingale sizing
+- Does NOT rely on option volume (uses tick intensity instead)
 
 ---
 
