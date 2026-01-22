@@ -1565,14 +1565,30 @@ class StrategyEngine:
             if self.current_position:
                 position_instrument = self.current_position.get('instrument', '')
                 if position_instrument == instrument:
-                    strategy_id = self.current_position.get('strategy_id')
-                    # Find the strategy that owns this position
-                    for strategy_name, strategy in self.strategies.items():
-                        if strategy.strategy_id == strategy_id:
-                            exit_reason = strategy.check_exit(features, self.current_position)
-                            if exit_reason:
-                                await self._handle_exit(strategy, exit_reason, features)
-                            break
+                    # =================================================================
+                    # CRITICAL FIX (v3.3.1): SCALPING MODE EXIT AUTHORITY
+                    # =================================================================
+                    # For scalping mode: Position Monitor is the ONLY exit authority
+                    # Do NOT call strategy.check_exit() - this causes double exits,
+                    # wrong P&L attribution, and phantom SL/TARGET logs
+                    #
+                    # Rule (NON-NEGOTIABLE):
+                    # - Scalping exits = Position Monitor ONLY
+                    # - Strategy Engine exits = non-scalping strategies ONLY
+                    # =================================================================
+                    if self.scalping_mode:
+                        # Scalping exits are handled by Position Monitor via _process_exit_signals()
+                        # Do NOT check strategy-side exits
+                        pass
+                    else:
+                        # Non-scalping strategies: use strategy-side exit logic
+                        strategy_id = self.current_position.get('strategy_id')
+                        for strategy_name, strategy in self.strategies.items():
+                            if strategy.strategy_id == strategy_id:
+                                exit_reason = strategy.check_exit(features, self.current_position)
+                                if exit_reason:
+                                    await self._handle_exit(strategy, exit_reason, features)
+                                break
                 continue  # Don't check entries if we have a position
             
             # Check for new entry (only if no position)
@@ -1687,25 +1703,41 @@ class StrategyEngine:
         lots = self.current_position.get('lots', 1)
         structure = self.current_position.get('structure', '')
         
-        # Estimate exit P&L based on exit reason
-        # In production, this would come from actual execution prices
-        if reason == 'TARGET_HIT':
-            # Assume we hit target
-            target = self.current_position.get('target', 0)
-            pnl = target * lot_size * lots
-        elif reason == 'STOP_LOSS':
-            # Assume we hit stop loss
-            stop_loss = self.current_position.get('stop_loss', 0)
-            if 'CREDIT' in structure:
-                pnl = -(stop_loss - entry_price) * lot_size * lots
-            else:
-                pnl = -stop_loss * lot_size * lots
+        # =================================================================
+        # CRITICAL FIX (v3.3.1): USE REAL P&L FOR SCALPING
+        # =================================================================
+        # For scalping: use real P&L from Position Monitor / ScalpingEngine
+        # The estimated P&L below is WRONG for scalping because:
+        # - Scalping has partial exits
+        # - Scalping has scratches with micro P&L
+        # - Scalping has real-time computed P&L
+        #
+        # For non-scalping: estimated P&L is OK for paper trading
+        # =================================================================
+        if self.scalping_mode:
+            # Use real P&L from the position (set by Position Monitor)
+            pnl = self.current_position.get('unrealized_pnl', 0)
+            # Note: For scalping, fees are already calculated in ScalpingEngine
         else:
-            # Other exits - estimate based on partial move
-            max_profit = self.current_position.get('max_profit', 0)
-            max_loss = self.current_position.get('max_loss', 0)
-            # Assume neutral exit
-            pnl = 0
+            # Estimate exit P&L based on exit reason (for non-scalping strategies)
+            # In production, this would come from actual execution prices
+            if reason == 'TARGET_HIT':
+                # Assume we hit target
+                target = self.current_position.get('target', 0)
+                pnl = target * lot_size * lots
+            elif reason == 'STOP_LOSS':
+                # Assume we hit stop loss
+                stop_loss = self.current_position.get('stop_loss', 0)
+                if 'CREDIT' in structure:
+                    pnl = -(stop_loss - entry_price) * lot_size * lots
+                else:
+                    pnl = -stop_loss * lot_size * lots
+            else:
+                # Other exits - estimate based on partial move
+                max_profit = self.current_position.get('max_profit', 0)
+                max_loss = self.current_position.get('max_loss', 0)
+                # Assume neutral exit
+                pnl = 0
         
         # Estimate transaction costs
         # Brokerage: ~₹40/trade, STT: ~0.05% on sell
