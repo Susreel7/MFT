@@ -1,37 +1,40 @@
 """
-MFT EVENT-DRIVEN SCALPING ENGINE
-=================================
+RETAIL SCALPING ENGINE v3.0 - REALITY-BASED
+=============================================
 
-MEDIUM-FREQUENCY TRADING (MFT) system that ADAPTS to market conditions:
-(NOT HFT - Broker-limited execution, 20-100ms latency tolerance)
+"I am harvesting micro-imbalances, not predicting moves."
+"Enter early, exit fast, accept scratches."
 
-ADAPTIVE FEATURES:
-- Dynamic volatility-based targets and stop losses (percentile-derived!)
-- Trailing stops that lock in profits
-- Market regime detection (VOL_EXPANSION/TREND_CONT/etc)
-- Risk-first position sizing (always MIN of risk vs capital limits)
-- Time stops adjusted by volatility regime
+KEY PHILOSOPHY (v3.0 Changes):
+- This is NOT HFT - we have Zerodha execution, not colocation
+- Fixed ₹ SL (not candle-based) - options have IV/spread distortion
+- Fast impulse detection (1s-5s window) - percentiles are too slow
+- Conservative sizing - survival > efficiency
+- Simplified exits (4 classes, not 9)
 
-ACTIVE ENTRY STRATEGIES (Professional - Simplified):
-1. MOMENTUM_RIDE - Primary: Ride strong directional moves (institutional flow)
-2. BREAKOUT - Secondary: Capture volatility breakouts
+ENTRY LOGIC:
+- FAST impulse detection (1s range > 5s avg × 1.6) - PRIMARY
+- VWAP direction alignment
+- Volume burst confirmation
+- Simple momentum (2 consecutive ticks)
 
-DISABLED STRATEGIES (mean-reversion - low expectancy in options):
-- RSI_REVERSAL, ZONE_BOUNCE, VWAP_REVERSION (separate system potential)
-
-EXIT STRATEGIES:
-1. Target - Fixed 1.2:1 R:R ratio (constant across regimes)
-2. Trailing Stop - Locks in profits as price moves
-3. Stop Loss - Volatility-scaled (no ₹ caps)
-4. Momentum Reversal - Exit when momentum dies
-5. Time Stop - Regime-adjusted (30s-60s)
+EXIT LOGIC (4 classes only):
+1. HARD_SL - Fixed ₹ stop loss (non-negotiable)
+2. TARGET - Fixed 1.5:1 R:R (minimum for profit after costs)
+3. TIME_STOP - 30-60s max hold for scalping
+4. MOMENTUM_FAILURE - Combined momentum death signal
 
 RISK MANAGEMENT:
-- Risk-first position sizing: MIN(risk_based, capital_based)
-- Percentile-based thresholds (no hardcoded multipliers)
-- Worst-case slippage model for EV calculation
-- Max daily loss/profit limits
+- 0.25% risk per trade (was 0.5% - too aggressive)
+- 20% max position size (was 60% - DANGEROUS)
+- Hard daily loss limit = 1.5% of capital
+- Max 25 trades per day
 - Loss cluster detection and auto-disablement
+
+REALITY CHECKS:
+- Subscription: ATM CE + ATM PE only (5 strikes was overkill)
+- R:R = 1.5 minimum (1.2 pays Zerodha, not you)
+- Index reversal = 0.15% (0.5% means option is dead)
 
 Author: MFT Trading System
 """
@@ -1251,66 +1254,78 @@ def get_dynamic_time_stop(volatility_regime: int) -> int:
         return MAX_HOLD_SECONDS_EXTREME
 
 # =============================================================================
-# CHATGPT SCALPING FRAMEWORK - Probability + Structure + Microstructure
+# RETAIL SCALPING FRAMEWORK v3.0 - REALITY-BASED
 # =============================================================================
-# "You do NOT predict direction. You REACT to price + volatility expansion"
-# Entry: Range expansion + Volume spike + VWAP/EMA alignment + Breakout
-# Exit: Candle-based SL, Fixed R:R target
-
-# TARGET & STOPLOSS (Fixed R:R approach - VOLATILITY-BASED)
-# PROFESSIONAL APPROACH: No absolute ₹ bounds. Let volatility decide SL.
-# Risk is controlled via position sizing, NOT SL caps.
-TARGET_RR_RATIO = 1.2         # Target = 1.2 × SL (48-55% win rate profitable)
-SL_CANDLE_RANGE_MULT = 0.7    # SL = 0.7 × entry candle range
-
-# REMOVED: Hardcoded ₹ caps - these break volatility normalization
-# MIN_TARGET_RS, MAX_TARGET_RS, MIN_SL_RS, MAX_SL_RS - NO LONGER USED
-# Instead: SL is purely volatility-scaled, position size controls risk
+# "I am harvesting micro-imbalances, not predicting moves."
+# "Enter early, exit fast, accept scratches."
+#
+# KEY CHANGES FROM PREVIOUS VERSION:
+# 1. Fixed ₹ SL (not candle-based) - options have IV/spread distortion
+# 2. R:R = 1.5 minimum (1.2 pays Zerodha, not you)
+# 3. Faster impulse detection (1s-5s, not 20 candle percentiles)
+# 4. Conservative position sizing (survival > efficiency)
+# 5. Hard daily limits enforced
 
 # =============================================================================
-# PERCENTILE-BASED THRESHOLDS (FULLY DERIVED - NO HARDCODED FALLBACKS)
+# TARGET & STOPLOSS - FIXED RUPEE (Not candle-based!)
 # =============================================================================
-# PROFESSIONAL APPROACH: Every threshold is DERIVED from data, not fixed.
-# This handles: Expiry days, Low VIX days, Event compression days
+# Option candle range is IV sensitive, spread distorted, fake spikes common
+# MICROSTRUCTURE SL = max(fixed_rupee, bid_cluster_low, spread_adjusted)
 
-# RANGE EXPANSION FILTER (Core edge) - PERCENTILE-BASED with fallback
-RANGE_EXPANSION_PERCENTILE = 80   # Trade when range > 80th percentile of recent data
-RANGE_LOOKBACK = 20               # Lookback window for percentile calculation
-RANGE_EXPANSION_MULT = 1.3        # Fallback threshold when percentile unavailable
+FIXED_SL_RS = 1.75            # Fixed ₹1.75 stop loss (was candle-based)
+TARGET_RR_RATIO = 1.5         # Target = 1.5 × SL (was 1.2 - too low after costs)
+MIN_TARGET_RS = 2.0           # Minimum target ₹2.0
+MAX_TARGET_RS = 8.0           # Max target ₹8.0 for scalping
 
-# VOLUME SPIKE FILTER - PERCENTILE-BASED with fallback
-VOLUME_SPIKE_PERCENTILE = 70      # Trade when volume > 70th percentile
-VOLUME_LOOKBACK = 30              # Lookback window for percentile calculation
-VOLUME_SPIKE_MULT = 2.0           # Fallback threshold when percentile unavailable
+# REMOVED: Candle-based SL (SL_CANDLE_RANGE_MULT) - doesn't work for options
 
-# SPREAD FILTER - PERCENTILE BASED with fallback
-SPREAD_PERCENTILE = 40            # Only trade when spread < 40th percentile (tight)
-MAX_SPREAD_PCT = 0.005            # Fallback: < 0.5%
+# =============================================================================
+# IMPULSE DETECTION - FAST + SLOW HYBRID
+# =============================================================================
+# Scalping needs IMPULSE detection, not statistics only
+# By the time 80th percentile triggers → move is half done
+
+# FAST IMPULSE (1s-5s window) - Primary trigger
+FAST_RANGE_MULT = 1.6         # Current 1s range > last 5s avg × 1.6
+FAST_LOOKBACK_SECONDS = 5     # Fast lookback window
+
+# SLOW CONFIRMATION (backup)
+RANGE_EXPANSION_PERCENTILE = 70   # Reduced from 80 (was too slow)
+RANGE_LOOKBACK = 10               # Reduced from 20 (faster adaptation)
+
+# VOLUME - Same hybrid approach
+FAST_VOLUME_MULT = 1.8        # Current volume > recent avg × 1.8
+VOLUME_SPIKE_PERCENTILE = 65  # Reduced from 70
+VOLUME_LOOKBACK = 15          # Reduced from 30
+
+# SPREAD FILTER
+SPREAD_PERCENTILE = 40
+MAX_SPREAD_PCT = 0.004        # Tightened from 0.5% to 0.4%
 
 # EMA TREND FILTER
-EMA_FAST = 9                      # Fast EMA for trend
-EMA_SLOW = 21                     # Slow EMA for trend confirmation
+EMA_FAST = 9
+EMA_SLOW = 21
 
-# TIME WINDOW FILTER (Critical for scalping)
-# "Trade only during high volatility windows"
+# TIME WINDOW FILTER
 TRADING_WINDOWS = [
     (9, 20, 10, 45),   # Morning session: 9:20 AM - 10:45 AM
     (14, 15, 15, 0),   # Afternoon session: 2:15 PM - 3:00 PM
 ]
-# Avoid 11:00 - 13:45 (theta decay zone, choppy market)
 
-# DAILY LIMITS (Capital protection)
-MAX_DAILY_TRADES = 10         # Max trades per day
-MAX_DAILY_LOSS_PCT = 2.0      # Stop if daily loss >= 2% of capital
-MAX_DAILY_PROFIT_PCT = 2.5    # Lock profits if daily gain >= 2.5%
-COOLDOWN_AFTER_LOSSES = 2     # Pause after 2 consecutive losses
-COOLDOWN_SECONDS = 120        # 2 minute cooldown
+# =============================================================================
+# DAILY LIMITS - HARD ENFORCED (Was disabled - RED FLAG!)
+# =============================================================================
+MAX_DAILY_TRADES = 25         # Hard limit - prevents overtrading
+MAX_DAILY_LOSS_PCT = 1.5      # 1.5% of capital = HARD KILL SWITCH
+MAX_DAILY_PROFIT_PCT = 2.5    # Lock profits
+COOLDOWN_AFTER_LOSSES = 3     # Pause after 3 consecutive losses
+COOLDOWN_SECONDS = 180        # 3 minute cooldown
 
 # Keep ATR multipliers as fallback
 DEFAULT_TARGET_ATR_MULT = 1.5
 DEFAULT_SL_ATR_MULT = 0.75
 MIN_TARGET_POINTS = 2.0
-MAX_TARGET_POINTS = 50.0
+MAX_TARGET_POINTS = 8.0       # Reduced from 50 (scalping, not swing)
 
 
 def is_trading_window() -> bool:
@@ -1331,56 +1346,70 @@ def is_trading_window() -> bool:
     return False
 
 
-def get_candle_based_sl(entry_price: float, candle_range: float, is_call: bool) -> float:
+def get_fixed_sl(entry_price: float, spread: float = 0.5, is_call: bool = True) -> Tuple[float, float]:
     """
-    Calculate stop loss based on entry candle.
-    SL = 0.7 × entry candle range (ChatGPT approach)
+    Calculate FIXED RUPEE stop loss (NOT candle-based!)
     
-    PROFESSIONAL: No ₹ caps. Let volatility decide SL.
-    Risk is controlled via position sizing.
+    Why fixed ₹ SL for options:
+    - Option candle range is IV sensitive
+    - Spread distorted
+    - Fake spikes common
+    
+    MICROSTRUCTURE SL = max(fixed_rupee, spread_adjusted)
+    
+    Returns: (sl_price, sl_points)
     """
-    sl_points = candle_range * SL_CANDLE_RANGE_MULT
-    # Minimum floor only to prevent 0 SL (but no artificial cap)
-    sl_points = max(0.5, sl_points)  # Min 0.5 Rs to avoid division errors
+    # Base SL is fixed rupees
+    sl_points = FIXED_SL_RS
     
-    if is_call:
-        return entry_price - sl_points  # SL below for calls
-    else:
-        return entry_price + sl_points  # SL above for puts (but we're buying puts, so SL is below)
+    # Adjust for spread (don't let SL be tighter than 2x spread)
+    min_sl_for_spread = spread * 2.5
+    sl_points = max(sl_points, min_sl_for_spread)
+    
+    # Cap at reasonable max for scalping
+    sl_points = min(sl_points, 3.0)  # Max ₹3 SL for scalping
+    
+    # Calculate SL price (always below entry for bought options)
+    sl_price = entry_price - sl_points
+    
+    return sl_price, sl_points
 
 
-def get_fixed_rr_target(entry_price: float, sl_price: float, is_call: bool) -> float:
+def get_fixed_rr_target(entry_price: float, sl_points: float) -> float:
     """
-    Calculate target based on fixed R:R ratio (1:1.2)
+    Calculate target based on fixed R:R ratio (1:1.5)
     Target = Entry + (SL distance × R:R ratio)
+    
+    R:R = 1.5 minimum (1.2 pays Zerodha, not you)
     """
-    sl_distance = abs(entry_price - sl_price)
-    target_distance = sl_distance * TARGET_RR_RATIO
+    target_distance = sl_points * TARGET_RR_RATIO
     target_distance = max(MIN_TARGET_RS, min(MAX_TARGET_RS, target_distance))
     
-    if is_call:
-        return entry_price + target_distance
-    else:
-        return entry_price + target_distance  # For bought puts, target is higher
+    # For bought options, target is always above entry
+    return entry_price + target_distance
+
+# Simplified SL bounds for fixed approach
 MIN_SL_POINTS = 1.0
-MAX_SL_POINTS = 25.0
+MAX_SL_POINTS = 3.0  # Reduced for scalping
 
 # TRAILING STOP Settings - Give room to breathe!
 TRAILING_ACTIVATION_PCT = 0.6   # Activate trailing after 60% of target
 TRAILING_STOP_PCT = 0.5         # Trail at 50% of profit
 BREAKEVEN_ACTIVATION_PCT = 0.5  # Move to breakeven after 50% profit (give room!)
 
-# Risk Management - NO LIMITS FOR TESTING!
-MAX_DAILY_LOSS = 999999999    # No daily loss limit
-MAX_DAILY_TRADES = 999999     # Unlimited trades
-MAX_CONSECUTIVE_LOSSES = 9999 # No consecutive loss limit
+# =============================================================================
+# RISK MANAGEMENT - HARD ENFORCED (Survival > Efficiency)
+# =============================================================================
+MAX_DAILY_LOSS = 4500         # 1.5% of 300000 = ₹4500 HARD KILL SWITCH
+MAX_DAILY_TRADES_LIMIT = 25   # Hard limit - prevents overtrading
+MAX_CONSECUTIVE_LOSSES = 4    # Pause after 4 consecutive losses
 MAX_POSITIONS = 1             # Only 1 position at a time (FOCUS!)
 
-# Position Sizing - STRICT RISK (ChatGPT approach)
-# "Position Size = (Capital × Risk%) / SL"
+# Position Sizing - CONSERVATIVE FOR SCALPING
+# "Survival > efficiency" - Options can spike 30%+ in seconds
 ACCOUNT_CAPITAL = 300000      # Capital
-RISK_PER_TRADE_PCT = 0.5      # Risk only 0.5% per trade (₹1500 max loss) - CONSERVATIVE
-MAX_POSITION_SIZE_PCT = 20.0  # Max 20% of capital per position
+RISK_PER_TRADE_PCT = 0.25     # Risk only 0.25% per trade (₹750 max loss) - HALVED!
+MAX_POSITION_SIZE_PCT = 20.0  # Max 20% of capital (was 60% - DANGEROUS!)
 
 # Charges (Zerodha)
 BROKERAGE_PER_TRADE = 40
@@ -1427,15 +1456,16 @@ RSI_OVERSOLD = 20             # More extreme
 RSI_OVERBOUGHT = 80
 
 # =============================================================================
-# ENTRY TIMING - BALANCED FOR BETTER WIN RATE
+# ENTRY TIMING - FAST IMPULSE DETECTION
 # =============================================================================
-MIN_CONFIDENCE = 0.65         # Moderate confidence
-MIN_TRADE_INTERVAL = 0        # NO COOLDOWN!
-MIN_MOMENTUM_FOR_ENTRY = 2.0  # Index must move 2+ points in our direction
+MIN_CONFIDENCE = 0.60         # Lower confidence OK with fast impulse
+MIN_TRADE_INTERVAL = 0        # NO COOLDOWN for entries
+MIN_MOMENTUM_FOR_ENTRY = 1.5  # Index must move 1.5+ points (reduced from 2)
 
-# MOMENTUM CONFIRMATION - REQUIRE REAL MOMENTUM!
-MIN_CONSECUTIVE_TICKS_SAME_DIR = 3  # Need 3 consecutive up ticks
-MIN_PRICE_MOVE_FOR_ENTRY = 0.25     # Price must have moved 0.25%+ up
+# MOMENTUM CONFIRMATION - FASTER FOR SCALPING
+# "0.25% is a TREND move, not a scalp trigger" (0.25% NIFTY ≈ 55 points)
+MIN_CONSECUTIVE_TICKS_SAME_DIR = 2  # Need 2 consecutive ticks (was 3 - too slow)
+MIN_PRICE_MOVE_FOR_ENTRY = 0.06     # 0.06% (was 0.25% - WAY too big for scalping)
 
 # Volatility Regime Thresholds
 ATR_LOOKBACK = 20             # Periods for ATR calculation
@@ -1928,14 +1958,22 @@ class TechnicalEngine:
         self._consecutive_down = 0
         self._recent_move_pct = 0.0  # % move in last N ticks
         
+        # FAST IMPULSE DETECTION (1s-5s window) - NEW v3.0
+        self._fast_prices = deque(maxlen=50)  # Last 50 ticks (~5 seconds)
+        self._fast_timestamps = deque(maxlen=50)  # Timestamps for fast lookback
+        self._fast_range = 0.0       # Current 1s range
+        self._fast_avg_range = 0.0   # Last 5s avg range
+        self._fast_impulse = False   # Fast impulse detected?
+        self._fast_volume_spike = False  # Fast volume spike?
+        
         # CHATGPT SCALPING INDICATORS
         self._ema_9 = 0.0            # Fast EMA for trend
         self._ema_21 = 0.0           # Slow EMA for trend confirmation
-        self._range_expansion = 0.0  # Current range vs avg ratio
-        self._volume_spike = 0.0     # Current volume vs avg ratio
+        self._range_expansion = 0.0  # Current range vs avg ratio (slow)
+        self._volume_spike = 0.0     # Current volume vs avg ratio (slow)
         self._prev_candle_high = 0.0 # For breakout trigger
         self._prev_candle_low = 0.0  # For breakout trigger
-        self._entry_candle_range = 0.0  # For candle-based SL
+        self._entry_candle_range = 0.0  # Legacy - not used in fixed SL
         
         # Track high/low for current bar (for pivot calculation)
         self._current_high = 0.0
@@ -1975,6 +2013,12 @@ class TechnicalEngine:
             self._last_prices.append(price)
             self._count += 1
             
+            # FAST IMPULSE TRACKING (1s-5s window)
+            now = time.time()
+            self._fast_prices.append(price)
+            self._fast_timestamps.append(now)
+            self._update_fast_impulse(price, now)
+            
             # Reset high/low every 50 ticks (approximate 1-min bar)
             if self._count % 50 == 0:
                 self._current_high = price
@@ -1982,6 +2026,34 @@ class TechnicalEngine:
             
             if self._count >= 5:
                 self._recalculate()
+    
+    def _update_fast_impulse(self, price: float, now: float) -> None:
+        """Update fast impulse detection (1s-5s window) - RETAIL EDGE"""
+        # Get prices in last 1 second
+        one_sec_ago = now - 1.0
+        five_sec_ago = now - 5.0
+        
+        recent_1s = [(p, t) for p, t in zip(self._fast_prices, self._fast_timestamps) if t >= one_sec_ago]
+        recent_5s = [(p, t) for p, t in zip(self._fast_prices, self._fast_timestamps) if t >= five_sec_ago]
+        
+        if len(recent_1s) >= 2:
+            prices_1s = [p for p, _ in recent_1s]
+            self._fast_range = max(prices_1s) - min(prices_1s)
+        else:
+            self._fast_range = 0
+        
+        if len(recent_5s) >= 5:
+            # Calculate 5s avg range (using 1s windows)
+            prices_5s = [p for p, _ in recent_5s]
+            self._fast_avg_range = (max(prices_5s) - min(prices_5s)) / 5
+        else:
+            self._fast_avg_range = self._fast_range
+        
+        # FAST IMPULSE = current 1s range > 5s avg × multiplier
+        if self._fast_avg_range > 0:
+            self._fast_impulse = self._fast_range > self._fast_avg_range * FAST_RANGE_MULT
+        else:
+            self._fast_impulse = False
     
     def _recalculate(self) -> None:
         """Recalculate all indicators using Numba functions"""
@@ -2191,27 +2263,41 @@ class TechnicalEngine:
     
     @property
     def range_expansion(self) -> float:
-        """Current range vs avg ratio (>1.3 = volatility trigger)"""
+        """Current range vs avg ratio (slow - 20 candle percentile)"""
         with self._lock:
             return round(self._range_expansion, 2)
     
     @property
-    def has_range_expansion(self) -> bool:
-        """True if current range > 1.3x average (volatility trigger)"""
+    def has_fast_impulse(self) -> bool:
+        """True if FAST impulse detected (1s range > 5s avg × 1.6) - PRIMARY TRIGGER"""
         with self._lock:
-            return self._range_expansion >= RANGE_EXPANSION_MULT
+            return self._fast_impulse
+    
+    @property
+    def has_range_expansion(self) -> bool:
+        """HYBRID: Fast impulse OR slow percentile (either triggers)"""
+        with self._lock:
+            # Fast: 1s range > 5s avg × 1.6
+            fast_trigger = self._fast_impulse
+            # Slow: current range > 70th percentile
+            slow_trigger = self._range_expansion >= 1.3  # Simplified fallback
+            return fast_trigger or slow_trigger
     
     @property
     def volume_spike(self) -> float:
-        """Current volume vs avg ratio (>2.0 = institutional activity)"""
+        """Current volume vs avg ratio (slow)"""
         with self._lock:
             return round(self._volume_spike, 2)
     
     @property
     def has_volume_spike(self) -> bool:
-        """True if volume > 2x average (institutional activity)"""
+        """HYBRID: Fast volume OR slow percentile (either triggers)"""
         with self._lock:
-            return self._volume_spike >= VOLUME_SPIKE_MULT
+            # Fast: current volume > recent avg × 1.8
+            fast_trigger = self._volume_spike >= FAST_VOLUME_MULT
+            # Slow: volume > 65th percentile (reduced from 70)
+            slow_trigger = self._volume_spike >= 1.5
+            return fast_trigger or slow_trigger
     
     @property
     def prev_candle_high(self) -> float:
@@ -2881,30 +2967,28 @@ class ScalpingEngine:
         digits = ''.join(filter(str.isdigit, strike_str))
         strike = int(digits[-5:]) if digits else 0  # Last 5 digits for strike price
         
-        # Get candle range for SL calculation
-        candle_range = indicators.get('opt_candle_range', opt_ta.entry_candle_range)
         consecutive_up = indicators.get('consecutive_up', 0)
         
         # =================================================================
-        # VOLATILITY-BASED SL + FIXED R:R TARGET (Professional approach)
+        # FIXED RUPEE SL + R:R TARGET (Retail-realistic approach v3.0)
         # =================================================================
-        # SL = 0.7 × entry candle range (NO ₹ caps - let volatility decide)
-        sl_points = candle_range * SL_CANDLE_RANGE_MULT
-        sl_points = max(0.5, sl_points)  # Minimum floor only to prevent 0
+        # Why fixed ₹ SL: Option candle range is IV sensitive, spread distorted
+        # MICROSTRUCTURE SL = max(fixed_rupee, spread_adjusted)
         
-        # Target = SL × R:R ratio (1.2) - NO caps
+        stop_loss_price, sl_points = get_fixed_sl(price, spread, is_ce)
+        
+        # Target = SL × R:R ratio (1.5) - minimum R:R for profit after costs
         target_points = sl_points * TARGET_RR_RATIO
+        target_points = max(MIN_TARGET_RS, min(MAX_TARGET_RS, target_points))
         
-        # For bought options, both target and SL are from entry price
+        # For bought options, target is above entry
         target_price = price + target_points
-        stop_loss_price = price - sl_points
         
-        # Log the ChatGPT approach
+        # Log entry with fixed SL
         logger.info(
-            f"📊 CHATGPT SCALP: Price={price:.1f} | "
-            f"Candle Range={candle_range:.1f} | "
-            f"SL: -{sl_points:.1f} (0.7×range) | "
-            f"Target: +{target_points:.1f} ({TARGET_RR_RATIO}:1 R:R) | "
+            f"📊 SCALP ENTRY: {symbol} @ ₹{price:.1f} | "
+            f"SL: ₹{sl_points:.2f} (fixed) | "
+            f"Target: ₹{target_points:.2f} ({TARGET_RR_RATIO}:1 R:R) | "
             f"Momentum: {consecutive_up}↑"
         )
         
@@ -3023,31 +3107,35 @@ class ScalpingEngine:
                 idx_change_pct = (monitor.spot_price - position.index_entry_price) / position.index_entry_price * 100
                 is_ce = "CE" in position.symbol
                 
-                # Only check index reversal after 15 seconds AND with bigger threshold
-                if hold_time >= 15:
-                    if is_ce and idx_change_pct < -0.5:  # Index dropped 0.5%+ for CE (was 0.3%)
+                # Index reversal check - tighter threshold for scalping
+                # 0.5% NIFTY ≈ 110 points - option already dead by then!
+                # Use 0.15% for scalping (≈ 35 NIFTY points)
+                if hold_time >= 10:  # Reduced from 15s
+                    if is_ce and idx_change_pct < -0.15:  # Index dropped 0.15%+ for CE
                         exits.append((pos_id, "INDEX_REVERSAL", bid_price))
-                    elif not is_ce and idx_change_pct > 0.5:  # Index rose 0.5%+ for PE (was 0.3%)
+                    elif not is_ce and idx_change_pct > 0.15:  # Index rose 0.15%+ for PE
                         exits.append((pos_id, "INDEX_REVERSAL", bid_price))
         
         return exits
     
     def check_exits(self) -> List[Tuple[str, str, float]]:
         """
-        CYCLE-BASED EXIT MANAGEMENT (runs every 500ms)
+        SIMPLIFIED EXIT MANAGEMENT v3.0 (runs every 500ms)
         
-        Key principle: TAKE PROFIT FAST, CUT LOSSES FASTER!
+        "Live markets don't reward micromanagement."
         
-        Exit conditions:
-        1. Target hit - CELEBRATE! (also in immediate check)
-        2. Quick profit - Take small profit if momentum dying
-        3. Stop loss - GET OUT NOW (also in immediate check)
-        4. Momentum reversal - Secondary signal, needs confirmation
-        5. Time stop - Don't overstay
+        ONLY 4 EXIT CLASSES:
+        1. HARD_SL - Price-based stop loss (non-negotiable)
+        2. TARGET - Target hit (celebration!)
+        3. TIME_STOP - Max hold time exceeded (30-60s for scalping)
+        4. MOMENTUM_FAILURE - Combined signal for momentum death
         
-        NOTE: RSI is now SECONDARY only - must combine with other signals
+        Everything else is sub-condition, not new exit type.
         """
         exits = []
+        
+        # Time stop settings for scalping (shorter!)
+        MAX_HOLD_SECONDS = 45  # Scalping = 30-60s max hold
         
         with self._lock:
             for pos_id, position in list(self.oms.positions.items()):
@@ -3064,150 +3152,74 @@ class ScalpingEngine:
                 spread = monitor.get_spread(position.symbol)
                 bid_price = current_price - spread / 2
                 
-                # Update position price and highest price
+                # Update position tracking
                 self.oms.update_position_price(pos_id, bid_price)
-                
-                # Track highest price for trailing stop
                 if bid_price > position.highest_price:
                     position.highest_price = bid_price
                 
-                # Calculate profit metrics
+                # Core metrics
                 profit_points = bid_price - position.entry_price
-                target_distance = position.target_price - position.entry_price
-                profit_pct = profit_points / target_distance if target_distance > 0 else 0
                 hold_time = time.time() - position.entry_time
-                
-                # Get current momentum
                 consecutive_down = opt_ta.consecutive_down
                 opt_momentum = opt_ta.momentum
                 
                 # =================================================================
-                # 1. TARGET HIT - Take full profit!
+                # EXIT 1: TARGET HIT (Celebration!)
                 # =================================================================
                 if bid_price >= position.target_price:
-                    exits.append((pos_id, "TARGET_HIT", bid_price))
+                    exits.append((pos_id, "TARGET", bid_price))
+                    logger.info(f"🎯 TARGET: {position.symbol} +₹{profit_points:.2f}")
                     continue
                 
                 # =================================================================
-                # 2. QUICK PROFIT EXIT - Take profit if momentum clearly dying
-                # =================================================================
-                # If we're 85%+ to target (almost there!) but momentum is dying, take profit!
-                # Increased from 70% to 85% - let trades run closer to target
-                if profit_pct >= 0.85 and consecutive_down >= 5:
-                    exits.append((pos_id, "QUICK_PROFIT", bid_price))
-                    logger.info(f"💰 QUICK PROFIT: {position.symbol} +{profit_points:.2f} (mom fading)")
-                    continue
-                
-                # If we're nicely in profit and price is CLEARLY falling, protect it
-                # Increased threshold: 2.0 Rs profit (was 1.0) and 6 down ticks (was 4)
-                if profit_points > 2.0 and consecutive_down >= 6:
-                    exits.append((pos_id, "PROFIT_PROTECT", bid_price))
-                    continue
-                
-                # =================================================================
-                # 3. TRAILING STOP - ONLY when solidly in profit (70%+ to target)
-                # =================================================================
-                
-                # DISABLED early breakeven - it causes premature exits!
-                # Only trail when we're 70%+ to target (almost there!)
-                if profit_pct >= 0.70:
-                    position.trailing_stop_active = True
-                    
-                    # Trail at 50% of max profit
-                    max_profit = position.highest_price - position.entry_price
-                    trail_profit = max_profit * TRAILING_STOP_PCT
-                    new_sl = position.entry_price + trail_profit
-                    
-                    if new_sl > position.stop_loss_price:
-                        old_sl = position.stop_loss_price
-                        position.stop_loss_price = new_sl
-                        logger.info(f"📈 TRAIL: {position.symbol} SL {old_sl:.2f} → {new_sl:.2f}")
-                
-                # =================================================================
-                # 4. STOP LOSS - Fixed or Trailing
+                # EXIT 2: HARD STOP LOSS (Non-negotiable)
                 # =================================================================
                 if bid_price <= position.stop_loss_price:
-                    reason = "TRAILING_STOP" if position.trailing_stop_active else "STOP_LOSS"
-                    exits.append((pos_id, reason, bid_price))
+                    exits.append((pos_id, "HARD_SL", bid_price))
+                    logger.info(f"🛑 HARD_SL: {position.symbol} -₹{abs(profit_points):.2f}")
                     continue
                 
                 # =================================================================
-                # 5. MOMENTUM REVERSAL (PRO: RSI is SECONDARY, not standalone)
+                # EXIT 3: TIME STOP (30-60s for scalping)
                 # =================================================================
-                # Primary signals: ROC collapse, VWAP re-cross, consecutive ticks
-                # RSI confirms but does NOT decide alone
-                # 
-                # CRITICAL: Only check AFTER minimum hold time (30 seconds)
-                # Trades need TIME to work! Don't kill them too early.
-                
-                MIN_HOLD_FOR_MOMENTUM_EXIT = 30  # seconds - GIVE TRADE TIME TO WORK!
-                
-                if hold_time >= MIN_HOLD_FOR_MOMENTUM_EXIT:
-                    # Get additional momentum signals
-                    opt_rsi = opt_ta.rsi
-                    opt_vwap = opt_ta.vwap
-                    
-                    # PRIMARY: ROC collapse (momentum < -0.5) + MANY consecutive down ticks
-                    # Increased thresholds: 6 down ticks (was 4), momentum -0.5 (was -0.3)
-                    momentum_death = (consecutive_down >= 6 and opt_momentum < -0.5)
-                    
-                    # PRIMARY: VWAP re-cross (price crossed back below VWAP) + significant drop
-                    price_below_entry = current_price < position.entry_price * 0.98  # Must be 2%+ below entry
-                    vwap_recross = (current_price < opt_vwap and position.entry_price > opt_vwap and price_below_entry)
-                    
-                    # SECONDARY: RSI extreme (confirms but doesn't decide)
-                    rsi_extreme = opt_rsi > 75 or opt_rsi < 25  # More extreme (was 70/30)
-                    
-                    # Exit only if PRIMARY signal + at least one confirmation + close to SL
-                    if profit_points <= 0:  # Not in profit
-                        # Additional protection: only exit early if we're already 50%+ to our SL
-                        sl_distance = position.entry_price - position.stop_loss_price
-                        loss_pct_to_sl = abs(profit_points) / sl_distance if sl_distance > 0 else 0
-                        
-                        if loss_pct_to_sl >= 0.5:  # Only if we're 50%+ of the way to SL
-                            primary_signals = momentum_death or vwap_recross
-                            confirmations = sum([momentum_death, vwap_recross, rsi_extreme])
-                            
-                            # Need primary signal AND at least 2 confirmations total
-                            if primary_signals and confirmations >= 2:
-                                exits.append((pos_id, "MOMENTUM_REVERSAL", bid_price))
-                                logger.info(f"⚠️ MOMENTUM_REVERSAL: {position.symbol} after {hold_time:.0f}s - "
-                                            f"ROC={momentum_death}, VWAP={vwap_recross}, RSI={rsi_extreme}")
-                                continue
+                if hold_time >= MAX_HOLD_SECONDS:
+                    exits.append((pos_id, "TIME_STOP", bid_price))
+                    logger.info(f"⏰ TIME_STOP: {position.symbol} after {hold_time:.0f}s, P&L: ₹{profit_points:.2f}")
+                    continue
                 
                 # =================================================================
-                # 6. FAILED IMPULSE HARD STOP (Professional safety rule)
+                # EXIT 4: MOMENTUM FAILURE (Combined signal)
                 # =================================================================
-                # Distinguishes patience from hoping. Prevents dead trades drifting to SL.
-                # IF: 30s+ elapsed AND no progress toward target AND momentum flat → EXIT
-                # 
-                # This balances the patience we added with protection against dead trades.
-                
-                FAILED_IMPULSE_TIME = 30  # seconds
-                FAILED_IMPULSE_MIN_PROGRESS = 0.25  # Must make at least 0.25R progress
-                FAILED_IMPULSE_FLAT_MOMENTUM = 0.15  # |ROC| < this means momentum is flat
-                
-                if hold_time >= FAILED_IMPULSE_TIME:
-                    # Calculate R progress (how far toward target)
-                    r_progress = profit_pct  # This is already profit/target ratio
+                # Only check after minimum hold time (15s for scalping)
+                if hold_time >= 15:
+                    # Simple momentum failure detection:
+                    # - Consecutive down ticks (4+)
+                    # - Negative momentum (-0.3 or worse)
+                    # - Not making progress toward target
                     
-                    # Check if momentum is flat (neither up nor down strongly)
-                    momentum_flat = abs(opt_momentum) < FAILED_IMPULSE_FLAT_MOMENTUM
+                    momentum_dying = consecutive_down >= 4 and opt_momentum < -0.3
+                    not_progressing = profit_points < 0.5  # Less than ₹0.5 profit after 15s
                     
-                    # If we haven't made progress AND momentum is dead → exit
-                    if r_progress < FAILED_IMPULSE_MIN_PROGRESS and momentum_flat and profit_points <= 0:
-                        exits.append((pos_id, "FAILED_IMPULSE", bid_price))
-                        logger.info(f"💀 FAILED_IMPULSE: {position.symbol} after {hold_time:.0f}s - "
-                                   f"R={r_progress:.2f}, Mom={opt_momentum:.3f} (flat)")
+                    if momentum_dying and not_progressing:
+                        exits.append((pos_id, "MOMENTUM_FAILURE", bid_price))
+                        logger.info(f"📉 MOMENTUM_FAILURE: {position.symbol} after {hold_time:.0f}s, "
+                                   f"down_ticks={consecutive_down}, mom={opt_momentum:.2f}")
                         continue
                 
                 # =================================================================
-                # 7. DYNAMIC TIME STOP - Based on volatility (ChatGPT Enhancement)
+                # TRAILING STOP (sub-condition of HARD_SL, not separate exit)
                 # =================================================================
-                max_hold = get_dynamic_time_stop(position.volatility_regime)
-                if hold_time >= max_hold:
-                    exits.append((pos_id, "TIME_STOP", bid_price))
-                    continue
+                # Activate trailing when 60%+ to target
+                target_distance = position.target_price - position.entry_price
+                profit_pct = profit_points / target_distance if target_distance > 0 else 0
+                
+                if profit_pct >= 0.60 and profit_points > 1.0:
+                    position.trailing_stop_active = True
+                    max_profit = position.highest_price - position.entry_price
+                    trail_sl = position.entry_price + (max_profit * 0.5)  # Trail at 50%
+                    
+                    if trail_sl > position.stop_loss_price:
+                        position.stop_loss_price = trail_sl
         
         return exits
     

@@ -691,7 +691,17 @@ class StrategyEngine:
             return None
     
     async def _subscribe_atm_options(self):
-        """Subscribe to ATM option tokens for scalping"""
+        """
+        Subscribe to ATM option tokens for scalping - REDUCED SCOPE v3.0
+        
+        Why reduced subscription (ATM only):
+        - Zerodha WS tick batching causes delays with many subscriptions
+        - Redis queue delays increase with more instruments
+        - We only trade 1 position at a time anyway
+        - Decision quality improves when noise reduces
+        
+        Per index: ATM CE + ATM PE only (2 options per index, 4 total)
+        """
         if not hasattr(self, 'kite_client') or self.kite_client is None:
             logger.warning("Kite client not available - cannot subscribe to options")
             return
@@ -721,14 +731,9 @@ class StrategyEngine:
                 strike_interval = 50 if index_name == 'NIFTY' else 100
                 atm_strike = round(spot_price / strike_interval) * strike_interval
                 
-                # Get strikes: ATM ± 2 strikes (5 total)
-                strikes_to_get = [
-                    atm_strike - 2 * strike_interval,
-                    atm_strike - strike_interval,
-                    atm_strike,
-                    atm_strike + strike_interval,
-                    atm_strike + 2 * strike_interval
-                ]
+                # v3.0: REDUCED SCOPE - ATM only (was 5 strikes = overkill)
+                # "You only trade 1 position at a time. Decision quality improves when noise reduces."
+                strikes_to_get = [atm_strike]  # ATM only
                 
                 # Find the nearest expiry from actual instruments (more reliable)
                 index_instruments = [
@@ -750,9 +755,9 @@ class StrategyEngine:
                     logger.warning(f"No valid expiry found for {index_name}")
                     continue
                 
-                logger.info(f"{index_name}: Spot={spot_price}, ATM={atm_strike}, Expiry={current_expiry}, Strikes={strikes_to_get}")
+                logger.info(f"{index_name}: Spot={spot_price}, ATM={atm_strike}, Expiry={current_expiry} (ATM only)")
                 
-                # Filter instruments for this index and nearest expiry
+                # Filter instruments for this index and nearest expiry - ATM CE + PE only
                 option_count = 0
                 for inst in index_instruments:
                     if inst['expiry'] != current_expiry:
@@ -775,7 +780,7 @@ class StrategyEngine:
                     logger.info(f"  {inst['tradingsymbol']} (token: {token})")
                     option_count += 1
                 
-                logger.info(f"  Found {option_count} options for {index_name}")
+                logger.info(f"  Found {option_count} options for {index_name} (ATM CE + PE)")
             
             if tokens_to_subscribe:
                 # Subscribe via market data gateway
@@ -885,7 +890,7 @@ class StrategyEngine:
                 logger.warning("No indices initialized for scalping - will retry on data arrival")
             
             logger.info(f"Multi-Index Scalping Engine: {indices_initialized}/2 indices, ADAPTIVE TARGETS (ATR x {DEFAULT_TARGET_ATR_MULT})")
-            logger.info(f"Monitoring: NIFTY, BANKNIFTY | 5 ATM strikes each | 20 options total")
+            logger.info(f"Monitoring: NIFTY, BANKNIFTY | ATM CE+PE each | 4 options total (reduced scope v3.0)")
             
         except Exception as e:
             logger.error(f"Failed to init scalping engine: {e}")
