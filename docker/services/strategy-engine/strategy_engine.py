@@ -984,12 +984,15 @@ class StrategyEngine:
                     strike_interval = 50 if index_name == 'NIFTY' else 100
                     new_atm = round(price / strike_interval) * strike_interval
                     old_atm = self.current_atm.get(index_name, 0)
-                    self.current_atm[index_name] = new_atm
                     
-                    # Log if ATM shifted significantly (more than 1 strike from subscribed)
-                    subscribed_atm = self.subscribed_atm.get(index_name, 0)
-                    if subscribed_atm > 0 and abs(new_atm - subscribed_atm) > strike_interval:
-                        logger.warning(f"⚠️ ATM SHIFT: {index_name} moved from {subscribed_atm} to {new_atm} (Δ={new_atm - subscribed_atm})")
+                    # Only log ATM shift ONCE (when it actually changes)
+                    if new_atm != old_atm:
+                        self.current_atm[index_name] = new_atm
+                        
+                        # Log if ATM shifted significantly (more than 1 strike from subscribed)
+                        subscribed_atm = self.subscribed_atm.get(index_name, 0)
+                        if subscribed_atm > 0 and abs(new_atm - subscribed_atm) > strike_interval:
+                            logger.warning(f"⚠️ ATM SHIFT: {index_name} moved from {subscribed_atm} to {new_atm} (Δ={new_atm - subscribed_atm})")
                 
                 # Handle option ticks using our token map
                 elif token in option_token_map:
@@ -2438,6 +2441,9 @@ async def websocket_console(websocket: WebSocket):
                     idx_ema21 = idx_ta.ema_21
                     idx_range_exp = idx_ta.range_expansion
                     idx_vol_spike = idx_ta.volume_spike
+                    idx_tick_count = idx_ta.tick_count
+                    idx_warmup_complete = idx_ta.warmup_complete
+                    idx_warmup_progress = idx_ta.warmup_progress
                     
                     # Calculate conditions
                     vwap_bullish = idx_price > idx_vwap if idx_vwap > 0 else False
@@ -2461,6 +2467,11 @@ async def websocket_console(websocket: WebSocket):
                     # Build conditions list
                     # Convert to Python bool (numpy bool_ not JSON serializable)
                     entry_conditions = {
+                        "warmup": {
+                            "pass": bool(idx_warmup_complete),
+                            "value": f"{int(idx_warmup_progress * 100)}% ({idx_tick_count} ticks)",
+                            "required": "100 ticks minimum"
+                        },
                         "trading_window": {
                             "pass": bool(in_trading_window),
                             "value": f"{hour:02d}:{minute:02d}",

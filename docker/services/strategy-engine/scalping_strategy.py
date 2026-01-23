@@ -2203,6 +2203,12 @@ class TechnicalEngine:
         # Track high/low for current bar (for pivot calculation)
         self._current_high = 0.0
         self._current_low = float('inf')
+        
+        # TIME-BASED candle tracking (v3.3.2)
+        self._candle_start_time = time.time()
+        self._candle_interval = 60  # 1-minute candles
+        self._warmup_complete = False
+        self._warmup_ticks_required = 100  # Need 100 ticks before reliable indicators
     
     def add_tick(self, price: float, volume: int = 1) -> None:
         """Add tick and recalculate (thread-safe)"""
@@ -2244,10 +2250,15 @@ class TechnicalEngine:
             self._fast_timestamps.append(now)
             self._update_fast_impulse(price, now)
             
-            # Reset high/low every 50 ticks (approximate 1-min bar)
-            if self._count % 50 == 0:
+            # TIME-BASED candle reset (v3.3.2) - every 60 seconds
+            if now - self._candle_start_time >= self._candle_interval:
                 self._current_high = price
                 self._current_low = price
+                self._candle_start_time = now
+            
+            # Check warmup status
+            if not self._warmup_complete and self._count >= self._warmup_ticks_required:
+                self._warmup_complete = True
             
             if self._count >= 5:
                 self._recalculate()
@@ -2385,6 +2396,24 @@ class TechnicalEngine:
                 return 0.0
             idx = (self._count - 1) % self._max
             return self._prices[idx]
+    
+    @property
+    def tick_count(self) -> int:
+        """Total ticks received"""
+        with self._lock:
+            return self._count
+    
+    @property
+    def warmup_complete(self) -> bool:
+        """True when enough data collected for reliable indicators"""
+        with self._lock:
+            return self._warmup_complete
+    
+    @property
+    def warmup_progress(self) -> float:
+        """Warmup progress 0.0 to 1.0"""
+        with self._lock:
+            return min(1.0, self._count / self._warmup_ticks_required)
     
     @property
     def vwap(self) -> float:
@@ -2703,6 +2732,13 @@ class IndexMonitor:
         with self._lock:
             if not self.index_ta.ready():
                 return signals
+            
+            # ========================================
+            # STEP 0: WARMUP CHECK (v3.3.2)
+            # ========================================
+            # Need 100+ ticks for reliable indicators
+            if not self.index_ta.warmup_complete:
+                return signals  # Still warming up - indicators unreliable
             
             # ========================================
             # STEP 1: TIME WINDOW CHECK
@@ -3774,7 +3810,8 @@ class ScalpingEngine:
         
         # Index analysis
         idx_change = (monitor.spot_price - position.index_entry_price) / position.index_entry_price * 100
-        idx_vs_vwap = (monitor.spot_price - monitor.vwap) / monitor.vwap * 100 if monitor.vwap > 0 else 0
+        idx_vwap = monitor.index_ta.vwap if monitor.index_ta else 0
+        idx_vs_vwap = (monitor.spot_price - idx_vwap) / idx_vwap * 100 if idx_vwap > 0 else 0
         opt_vs_vwap = (exit_price - opt_ta.vwap) / opt_ta.vwap * 100 if opt_ta.vwap > 0 else 0
         
         return {
@@ -3790,7 +3827,7 @@ class ScalpingEngine:
             'option_vwap': round(opt_ta.vwap, 2),
             'option_vs_vwap_pct': round(opt_vs_vwap, 4),
             'index_price': round(monitor.spot_price, 2),
-            'index_vwap': round(monitor.vwap, 2),
+            'index_vwap': round(idx_vwap, 2),
             'index_vs_vwap_pct': round(idx_vs_vwap, 4),
             'index_change_from_entry_pct': round(idx_change, 4),
             'regime': str(monitor.current_regime.value) if hasattr(monitor, 'current_regime') else 'UNKNOWN'

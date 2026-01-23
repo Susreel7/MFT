@@ -331,13 +331,31 @@ async def _save_trade_record(conn, trade: Dict):
     digits = ''.join(filter(str.isdigit, strike_str))
     strike = int(digits[-5:]) if digits else 0
     
-    # Parse times
+    # Parse times - handle string, int, float, and datetime
     entry_time = trade.get('entry_time')
     exit_time = trade.get('exit_time')
-    if isinstance(entry_time, (int, float)):
+    
+    # Convert entry_time
+    if isinstance(entry_time, str):
+        try:
+            entry_time = datetime.fromisoformat(entry_time.replace('Z', '+00:00'))
+        except:
+            entry_time = datetime.now()
+    elif isinstance(entry_time, (int, float)):
         entry_time = datetime.fromtimestamp(entry_time)
-    if isinstance(exit_time, (int, float)):
+    elif not isinstance(entry_time, datetime):
+        entry_time = datetime.now()
+    
+    # Convert exit_time
+    if isinstance(exit_time, str):
+        try:
+            exit_time = datetime.fromisoformat(exit_time.replace('Z', '+00:00'))
+        except:
+            exit_time = datetime.now()
+    elif isinstance(exit_time, (int, float)):
         exit_time = datetime.fromtimestamp(exit_time)
+    elif not isinstance(exit_time, datetime):
+        exit_time = datetime.now()
     
     hold_time = int((exit_time - entry_time).total_seconds()) if entry_time and exit_time else 0
     
@@ -361,7 +379,7 @@ async def _save_trade_record(conn, trade: Dict):
             best_favorable_excursion = EXCLUDED.best_favorable_excursion,
             best_adverse_excursion = EXCLUDED.best_adverse_excursion
     ''',
-        trade.get('trade_id'),
+        trade.get('trade_id') or trade.get('position_id') or f"T_{int(time.time()*1000)}_{symbol}",
         symbol,
         index_name,
         direction,
@@ -381,8 +399,8 @@ async def _save_trade_record(conn, trade: Dict):
         trade.get('exit_reason', ''),
         float(trade.get('bfe', 0)),  # Best favorable excursion
         float(trade.get('bae', 0)),  # Best adverse excursion
-        trade.get('regime', ''),
-        trade.get('volatility_regime', '')
+        str(trade.get('regime', '')),
+        str(trade.get('volatility_regime', ''))  # Convert to string (may come as int)
     )
 
 
