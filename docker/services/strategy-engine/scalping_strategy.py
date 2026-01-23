@@ -1272,6 +1272,18 @@ def check_entry_conditions_fast(
 # CONFIGURATION - MICRO-SCALPING (SMALL CONSISTENT PROFITS)
 # =============================================================================
 
+# =============================================================================
+# FIX v3.3.3: MARKET SELECTION CONTROL
+# =============================================================================
+# Analysis shows BANKNIFTY is too noisy for this strategy at opening
+# NIFTY = controlled, BANKNIFTY = violent noise
+# Disable BANKNIFTY until strategy is consistently profitable on NIFTY
+ENABLED_INDICES = ['NIFTY']  # Only NIFTY for now - BN disabled
+
+# BANKNIFTY-specific filters (if enabled in future)
+BANKNIFTY_MIN_TICK_INTENSITY = 1.4  # Higher than NIFTY (needs stronger participation)
+BANKNIFTY_MAX_SPREAD = 1.2          # Tighter spread requirement
+
 INDICES = {
     'NIFTY': {'token': 256265, 'lot_size': 75, 'strike_interval': 50, 'exchange': 'NSE'},
     'BANKNIFTY': {'token': 260105, 'lot_size': 30, 'strike_interval': 100, 'exchange': 'NSE'},
@@ -1442,8 +1454,10 @@ EMA_FAST = 9
 EMA_SLOW = 21
 
 # TIME WINDOW FILTER
+# FIX v3.3.3: Changed morning start from 9:20 to 9:35
+# Opening 9:15-9:35 is "algo fakeout zone" - dealers hunting stops
 TRADING_WINDOWS = [
-    (9, 20, 10, 45),   # Morning session: 9:20 AM - 10:45 AM
+    (9, 35, 10, 45),   # Morning session: 9:35 AM - 10:45 AM (after opening settles)
     (14, 15, 15, 0),   # Afternoon session: 2:15 PM - 3:00 PM
 ]
 
@@ -2741,6 +2755,13 @@ class IndexMonitor:
                 return signals  # Still warming up - indicators unreliable
             
             # ========================================
+            # STEP 0.5: INDEX ENABLED CHECK (v3.3.3)
+            # ========================================
+            # BANKNIFTY disabled for now - too noisy at opening
+            if self.index_name not in ENABLED_INDICES:
+                return signals  # Index disabled
+            
+            # ========================================
             # STEP 1: TIME WINDOW CHECK
             # ========================================
             if not is_trading_window():
@@ -2794,6 +2815,23 @@ class IndexMonitor:
                     continue
                 
                 # ========================================
+                # STEP 3.2: BANKNIFTY-SPECIFIC FILTERS (v3.3.3)
+                # ========================================
+                if self.index_name == 'BANKNIFTY':
+                    # BankNifty needs tighter spread
+                    if spread > BANKNIFTY_MAX_SPREAD:
+                        continue
+                
+                # ========================================
+                # STEP 3.3: VWAP PREMIUM FILTER (v3.3.3)
+                # ========================================
+                # Don't chase stretched premiums - they snap back
+                # Trade #1 & #5 lost because option_vs_vwap was +1.05%, -0.13%
+                option_vs_vwap_pct = ((opt_price - opt_vwap) / opt_vwap * 100) if opt_vwap > 0 else 0
+                if abs(option_vs_vwap_pct) > 0.8:
+                    continue  # Premium too stretched from VWAP
+                
+                # ========================================
                 # STEP 3.5: TICK INTENSITY CHECK (v3.3.1 - REGIME ADAPTIVE)
                 # ========================================
                 # tick_intensity = tick_rate_1s / tick_rate_5s_avg
@@ -2803,6 +2841,10 @@ class IndexMonitor:
                 # Get regime for adaptive threshold
                 stable_regime = _regime_hysteresis.get_stable_regime(self.index_name)
                 min_tick_intensity = get_tick_intensity_threshold(stable_regime)
+                
+                # BANKNIFTY needs higher tick intensity (if enabled)
+                if self.index_name == 'BANKNIFTY':
+                    min_tick_intensity = max(min_tick_intensity, BANKNIFTY_MIN_TICK_INTENSITY)
                 
                 if tick_intensity < min_tick_intensity:
                     continue  # No acceleration in activity
