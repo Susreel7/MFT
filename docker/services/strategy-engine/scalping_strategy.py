@@ -1329,9 +1329,10 @@ def get_dynamic_time_stop(volatility_regime: int) -> int:
 # 6. VOLUME = Tick intensity proxy (no option volume!)
 
 # =============================================================================
-# TWO-STAGE ENTRY SYSTEM (CORRECT - DO NOT CHANGE)
+# TWO-STAGE ENTRY SYSTEM 
 # =============================================================================
-EARLY_TRIGGER_PRICE_MULT = 1.25   # ✓ Correct
+# v3.3.3: Reduced from 1.25 to 1.15 - was too strict, blocking all signals
+EARLY_TRIGGER_PRICE_MULT = 1.15   # Lowered from 1.25 (was blocking trades)
 EARLY_TRIGGER_VOLUME_MULT = 1.2   # ✓ Correct
 CONFIRMATION_DELAY_MS = 500        # ✓ Correct
 CONFIRMATION_SPREAD_MULT = 1.1     # ✓ Correct
@@ -2825,10 +2826,11 @@ class IndexMonitor:
                 # ========================================
                 # STEP 3.3: VWAP PREMIUM FILTER (v3.3.3)
                 # ========================================
-                # Don't chase stretched premiums - they snap back
-                # Trade #1 & #5 lost because option_vs_vwap was +1.05%, -0.13%
+                # Don't chase extremely stretched premiums
+                # 1.2% threshold allows normal momentum moves but blocks extremes
+                # (0.8% was too strict - blocked ALL signals)
                 option_vs_vwap_pct = ((opt_price - opt_vwap) / opt_vwap * 100) if opt_vwap > 0 else 0
-                if abs(option_vs_vwap_pct) > 0.8:
+                if abs(option_vs_vwap_pct) > 1.2:
                     continue  # Premium too stretched from VWAP
                 
                 # ========================================
