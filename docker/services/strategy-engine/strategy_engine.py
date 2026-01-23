@@ -595,6 +595,10 @@ class StrategyEngine:
         gateway_url = os.getenv('MARKET_DATA_GATEWAY_URL', 'http://market-data-gateway:8000')
         self.option_subscription_manager: Optional[OptionSubscriptionManager] = None
         
+        # ATM tracking - track subscribed ATM vs current ATM
+        self.subscribed_atm = {'NIFTY': 0, 'BANKNIFTY': 0}  # ATM at subscription time
+        self.current_atm = {'NIFTY': 0, 'BANKNIFTY': 0}     # Current ATM (updated with each tick)
+        
         # Scalping engine for high-frequency small-target trading
         self.scalping_engine: Optional[ScalpingEngine] = None
         self.scalping_mode = os.getenv('SCALPING_MODE', 'false').lower() == 'true'
@@ -731,9 +735,14 @@ class StrategyEngine:
                 strike_interval = 50 if index_name == 'NIFTY' else 100
                 atm_strike = round(spot_price / strike_interval) * strike_interval
                 
-                # v3.0: REDUCED SCOPE - ATM only (was 5 strikes = overkill)
-                # "You only trade 1 position at a time. Decision quality improves when noise reduces."
-                strikes_to_get = [atm_strike]  # ATM only
+                # v3.3.1: ATM + ATM±1 to handle ATM shift during the day
+                # ATM can shift by 1 strike as market moves - subscribe to both
+                # Still only 4-6 options total (vs 20 before), maintains low noise
+                strikes_to_get = [
+                    atm_strike - strike_interval,  # ATM-1 (in case market falls)
+                    atm_strike,                     # ATM
+                    atm_strike + strike_interval,  # ATM+1 (in case market rises)
+                ]
                 
                 # Find the nearest expiry from actual instruments (more reliable)
                 index_instruments = [
@@ -755,7 +764,10 @@ class StrategyEngine:
                     logger.warning(f"No valid expiry found for {index_name}")
                     continue
                 
-                logger.info(f"{index_name}: Spot={spot_price}, ATM={atm_strike}, Expiry={current_expiry} (ATM only)")
+                logger.info(f"{index_name}: Spot={spot_price}, ATM={atm_strike}, Expiry={current_expiry} (ATM±1 = {strikes_to_get})")
+                
+                # Track subscribed ATM for later comparison
+                self.subscribed_atm[index_name] = atm_strike
                 
                 # Filter instruments for this index and nearest expiry - ATM CE + PE only
                 option_count = 0
@@ -967,6 +979,17 @@ class StrategyEngine:
                         self.scalping_engine.update_index(index_name, price, volume=1)
                     else:
                         self.scalping_engine.update_index(index_name, price, volume)
+                    
+                    # Update current ATM tracking
+                    strike_interval = 50 if index_name == 'NIFTY' else 100
+                    new_atm = round(price / strike_interval) * strike_interval
+                    old_atm = self.current_atm.get(index_name, 0)
+                    self.current_atm[index_name] = new_atm
+                    
+                    # Log if ATM shifted significantly (more than 1 strike from subscribed)
+                    subscribed_atm = self.subscribed_atm.get(index_name, 0)
+                    if subscribed_atm > 0 and abs(new_atm - subscribed_atm) > strike_interval:
+                        logger.warning(f"⚠️ ATM SHIFT: {index_name} moved from {subscribed_atm} to {new_atm} (Δ={new_atm - subscribed_atm})")
                 
                 # Handle option ticks using our token map
                 elif token in option_token_map:
