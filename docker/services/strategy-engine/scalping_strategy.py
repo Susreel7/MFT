@@ -1,48 +1,16 @@
 """
-RETAIL SCALPING ENGINE v3.3.1 - SUBTLE EDGE REFINEMENTS
-========================================================
+MFT Scalping Engine v3.4
+========================
 
-v3.3 was "tomorrow ready", v3.3.1 fixes subtle edge leaks.
+High-frequency options scalping for NIFTY/BANKNIFTY with:
+- Regime-adaptive tick intensity thresholds
+- Momentum-based direction override
+- Opening session special handling (9:20-9:30)
+- Dynamic position sizing based on risk
 
-v3.3.1 SUBTLE FIXES:
-
-A. TICK INTENSITY NOW REGIME-ADAPTIVE (Issue A):
-   - VOL_EXPANSION: tick_intensity >= 1.15 (open/close have many ticks)
-   - TREND_CONTINUATION: tick_intensity >= 1.25 (needs stronger participation)
-   - Default: tick_intensity >= 1.2
-   
-B. OPENING BURST PROTECTION (Issue B):
-   - First 5 minutes after market open: spreads widen briefly
-   - Impulse failure threshold: -₹0.5 (was -₹0.3)
-   - After 5 min: back to normal -₹0.3 threshold
-   - Prevents exiting good opening trades too fast
-   
-C. BREAKOUT NEEDS PARTICIPATION (Issue C):
-   - Speed without participation = "thin breakout" that fails
-   - Breakout now requires BOTH:
-     * price_change_1s > avg_5s × 1.3 (speed)
-     * tick_intensity >= 1.25 (participation)
-   - This removes "thin breakouts"
-
-ARCHITECTURAL NOTE (Non-Strategy):
-- Position Monitor = EXIT AUTHORITY for scalping
-- Strategy Engine = ENTRY + bookkeeping only
-- This prevents double exits, mismatched P&L, phantom scratches
-
-INHERITED FROM v3.3:
-- Hold validation at 2s (not 4s)
-- Fast scratch at 8s (not 10s)
-- Pause after 2 SL hits or 5 scratches in 15 min
-- Quality score: Impulse 30%, Momentum 10%
-
-EXPECTED RESULTS:
-- Win rate: 50-57%
-- SL hits: Low
-- Scratches: High (good!)
-- Avg loss: -₹0.7
-- Equity curve: Smooth
-
-Author: MFT Trading System
+Architecture:
+- Position Monitor = EXIT AUTHORITY
+- Strategy Engine = ENTRY + bookkeeping
 """
 
 import asyncio
@@ -57,13 +25,11 @@ from collections import deque
 from datetime import datetime, timedelta
 import numpy as np
 
-# Numba for C-speed calculations
 try:
     from numba import jit, float64, int64
     NUMBA_AVAILABLE = True
 except ImportError:
     NUMBA_AVAILABLE = False
-    # Fallback decorator that does nothing
     def jit(*args, **kwargs):
         def decorator(func):
             return func
@@ -74,138 +40,83 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
-# =============================================================================
-# MARKET REGIME CLASSIFICATION (CHATGPT ENHANCEMENT #1)
-# =============================================================================
-# Before any entry logic runs, classify regime to filter bad conditions
-
+# Market Regime Classification
 class MarketRegime(Enum):
-    """Market regime states - only trade in favorable regimes"""
-    VOL_EXPANSION = "VOL_EXPANSION"      # ✅ ALLOWED - Volatility expanding
-    TREND_CONTINUATION = "TREND_CONT"     # ✅ ALLOWED - Strong trend
-    MEAN_REVERTING = "MEAN_REVERT"        # ❌ BLOCKED - Choppy, reverting
-    LOW_VOL_CHOP = "LOW_VOL_CHOP"         # ❌ BLOCKED - No movement
-    EVENT_RISK = "EVENT_RISK"             # ❌ BLOCKED - Expiry/news risk
+    VOL_EXPANSION = "VOL_EXPANSION"
+    TREND_CONTINUATION = "TREND_CONT"
+    MEAN_REVERTING = "MEAN_REVERT"
+    LOW_VOL_CHOP = "LOW_VOL_CHOP"
+    EVENT_RISK = "EVENT_RISK"
 
-# Regimes where trading is ALLOWED
 TRADEABLE_REGIMES = {MarketRegime.VOL_EXPANSION, MarketRegime.TREND_CONTINUATION}
 
 
-# =============================================================================
-# TRADE QUALITY SCORING (CHATGPT ENHANCEMENT #4)
-# =============================================================================
-# Score each trade opportunity 0-100, only take high-quality trades
-
 class TradeQuality(Enum):
-    """Trade quality levels based on score"""
-    EXCELLENT = "EXCELLENT"   # Score 80-100: Full size
-    GOOD = "GOOD"             # Score 60-79: 75% size
-    AVERAGE = "AVERAGE"       # Score 40-59: 50% size
-    POOR = "POOR"             # Score 0-39: SKIP
+    EXCELLENT = "EXCELLENT"
+    GOOD = "GOOD"
+    AVERAGE = "AVERAGE"
+    POOR = "POOR"
 
-# Minimum quality to trade
-MIN_TRADE_QUALITY = TradeQuality.AVERAGE  # Skip POOR trades
+MIN_TRADE_QUALITY = TradeQuality.AVERAGE
 
-
-# =============================================================================
-# EXECUTION QUALITY GOVERNOR (CHATGPT PRO ENHANCEMENT #1)
-# =============================================================================
-# "HFTs treat execution as alpha. You must too."
 
 @dataclass
 class ExecutionGuard:
-    """Pre-entry execution checks - abort if conditions degrade"""
-    # Spread degradation threshold (abort if spread widens by this % after trigger)
-    SPREAD_DEGRADATION_PCT: float = 0.3  # 30% worsening
-    
-    # Volume confirmation (abort if LTP jumps without volume)
-    MIN_VOLUME_FOR_MOVE: int = 100  # Minimum volume for price move to be valid
-    
-    # Order book depth (abort if best bid/ask size collapses)
-    MIN_ORDER_BOOK_SIZE: int = 50  # Minimum size at best bid/ask
-    
-    # Slippage thresholds
-    MAX_ACCEPTABLE_SLIPPAGE_PCT: float = 0.5  # 0.5% max slippage
-    SLIPPAGE_WARNING_PCT: float = 0.3  # Flag trades with >0.3% slippage
-    
-    # Post-entry slippage tracking
+    """Pre-entry execution checks"""
+    SPREAD_DEGRADATION_PCT: float = 0.3
+    MIN_VOLUME_FOR_MOVE: int = 100
+    MIN_ORDER_BOOK_SIZE: int = 50
+    MAX_ACCEPTABLE_SLIPPAGE_PCT: float = 0.5
+    SLIPPAGE_WARNING_PCT: float = 0.3
     slippage_history: list = field(default_factory=list)
     avg_slippage: float = 0.0
-    slippage_trend: str = "STABLE"  # STABLE, RISING, FALLING
+    slippage_trend: str = "STABLE"
 
-
-# =============================================================================
-# LOSS-CLUSTER DETECTION (CHATGPT PRO ENHANCEMENT #2)
-# =============================================================================
-# "Losses are not independent events. Detect clusters."
 
 @dataclass 
 class LossClusterDetector:
-    """Detect loss patterns and reduce exposure"""
-    # Cluster detection thresholds
-    CLUSTER_SIZE: int = 3  # 3 losses = cluster
-    CLUSTER_WINDOW_SECONDS: int = 1800  # Within 30 minutes
-    
-    # Tracking by dimension
+    """Detect loss patterns and reduce exposure after clusters"""
+    CLUSTER_SIZE: int = 3
+    CLUSTER_WINDOW_SECONDS: int = 1800
     losses_by_regime: Dict = field(default_factory=dict)
     losses_by_hour: Dict = field(default_factory=dict)
-    losses_by_direction: Dict = field(default_factory=dict)  # CE vs PE
+    losses_by_direction: Dict = field(default_factory=dict)
     losses_by_strike: Dict = field(default_factory=dict)
-    
-    # Recent losses with timestamps
     recent_losses: list = field(default_factory=list)
-    
-    # Action flags
     reduce_size: bool = False
     disabled_regimes: set = field(default_factory=set)
     disabled_directions: set = field(default_factory=set)
     
     def record_loss(self, regime: str, direction: str, strike: int, timestamp: float):
-        """Record a loss and check for clusters"""
         hour = datetime.fromtimestamp(timestamp).hour
-        
-        # Update counters
         self.losses_by_regime[regime] = self.losses_by_regime.get(regime, 0) + 1
         self.losses_by_hour[hour] = self.losses_by_hour.get(hour, 0) + 1
         self.losses_by_direction[direction] = self.losses_by_direction.get(direction, 0) + 1
         self.losses_by_strike[strike] = self.losses_by_strike.get(strike, 0) + 1
-        
-        # Add to recent losses
         self.recent_losses.append({
             'regime': regime, 'direction': direction, 
             'strike': strike, 'timestamp': timestamp
         })
-        
-        # Clean old losses
         cutoff = timestamp - self.CLUSTER_WINDOW_SECONDS
         self.recent_losses = [l for l in self.recent_losses if l['timestamp'] > cutoff]
-        
-        # Check for clusters
         self._check_clusters()
     
     def _check_clusters(self):
-        """Detect loss clusters and set flags"""
-        # Count by dimension in recent window
         regime_counts = {}
         direction_counts = {}
-        
         for loss in self.recent_losses:
             regime_counts[loss['regime']] = regime_counts.get(loss['regime'], 0) + 1
             direction_counts[loss['direction']] = direction_counts.get(loss['direction'], 0) + 1
-        
-        # Disable if cluster detected
         for regime, count in regime_counts.items():
             if count >= self.CLUSTER_SIZE:
                 self.disabled_regimes.add(regime)
                 self.reduce_size = True
-                
         for direction, count in direction_counts.items():
             if count >= self.CLUSTER_SIZE:
                 self.disabled_directions.add(direction)
                 self.reduce_size = True
     
     def is_allowed(self, regime: str, direction: str) -> Tuple[bool, str]:
-        """Check if trade is allowed given loss clusters"""
         if regime in self.disabled_regimes:
             return False, f"Regime {regime} disabled (loss cluster)"
         if direction in self.disabled_directions:
@@ -213,21 +124,14 @@ class LossClusterDetector:
         return True, ""
     
     def get_size_multiplier(self) -> float:
-        """Get position size multiplier (reduce after clusters)"""
         return 0.5 if self.reduce_size else 1.0
     
     def reset_session(self):
-        """Reset at start of new session"""
         self.recent_losses = []
         self.reduce_size = False
         self.disabled_regimes = set()
         self.disabled_directions = set()
 
-
-# =============================================================================
-# STRATEGY HEALTH GOVERNOR (CHATGPT PRO ENHANCEMENT #3)
-# =============================================================================
-# "Make the system self-preserving, like a living organism"
 
 class StrategyHealthGovernor:
     """Monitor strategy health and auto-adjust behavior"""
@@ -300,148 +204,58 @@ class StrategyHealthGovernor:
             self.status = "DISABLED"
     
     def should_trade(self, quality: TradeQuality) -> Tuple[bool, str]:
-        """
-        v3.3: Health governor REDUCES SIZE, not blocks trades
-        Only block in extreme cases (DISABLED + POOR quality)
-        """
-        # v3.3: Only block POOR quality in DISABLED state
-        # Otherwise, reduce size (handled by get_risk_multiplier)
         if self.status == "DISABLED" and quality == TradeQuality.POOR:
             return False, "Strategy health DISABLED, POOR quality blocked"
-        # CRITICAL: only allow GOOD+ quality, but don't block - reduce size instead
         if self.status == "CRITICAL" and quality == TradeQuality.POOR:
-            return False, "CRITICAL: POOR quality blocked (use FAIR or better)"
+            return False, "CRITICAL: POOR quality blocked"
         return True, ""
     
     def get_risk_multiplier(self) -> float:
-        """
-        v3.3: Risk multiplier based on health
-        Health governor should reduce size, not block trades
-        
-        HEALTHY  → 100% size
-        WARNING  → 75% size
-        CRITICAL → 50% size
-        DISABLED → 25% size (not 0!)
-        """
+        """HEALTHY=100%, WARNING=75%, CRITICAL=50%, DISABLED=25%"""
         if self.status == "HEALTHY":
             return 1.0
         elif self.status == "WARNING":
             return 0.75
         elif self.status == "CRITICAL":
             return 0.5
-        return 0.25  # DISABLED: still allow 25% size, don't block entirely
+        return 0.25
 
-
-# =============================================================================
-# REGIME-SPECIFIC PLAYBOOKS (CHATGPT PRO ENHANCEMENT #4)
-# =============================================================================
-# "Same signals, different risk behavior"
 
 @dataclass
 class RegimePlaybook:
-    """Behavior settings for each market regime"""
     time_stop_seconds: int
-    target_multiplier: float  # Multiply base target
-    sl_multiplier: float      # Multiply base SL
-    size_multiplier: float    # Position size
+    target_multiplier: float
+    sl_multiplier: float
+    size_multiplier: float
     max_trades_per_hour: int
     allow_trading: bool
-    
-# Playbook for each regime
-# PROFESSIONAL APPROACH: Keep R:R constant. Only adjust TIME STOP and SIZE.
-# Don't "hope" trends run - instead, let re-entries capture continuation.
+
 REGIME_PLAYBOOKS = {
-    MarketRegime.VOL_EXPANSION: RegimePlaybook(
-        time_stop_seconds=30,      # Faster exits in volatile conditions
-        target_multiplier=1.0,     # CONSTANT R:R (no hoping)
-        sl_multiplier=1.0,         # CONSTANT SL (no artificial tightening)
-        size_multiplier=1.0,       # Full size
-        max_trades_per_hour=10,
-        allow_trading=True
-    ),
-    MarketRegime.TREND_CONTINUATION: RegimePlaybook(
-        time_stop_seconds=45,      # Slightly longer for trends
-        target_multiplier=1.0,     # CONSTANT R:R - re-enter instead of hoping
-        sl_multiplier=1.0,         # CONSTANT SL
-        size_multiplier=0.8,       # Slightly reduced (trends can reverse)
-        max_trades_per_hour=6,
-        allow_trading=True
-    ),
-    MarketRegime.MEAN_REVERTING: RegimePlaybook(
-        time_stop_seconds=0,
-        target_multiplier=0,
-        sl_multiplier=0,
-        size_multiplier=0,
-        max_trades_per_hour=0,
-        allow_trading=False        # ❌ NO TRADES - choppy conditions
-    ),
-    MarketRegime.LOW_VOL_CHOP: RegimePlaybook(
-        time_stop_seconds=0,
-        target_multiplier=0,
-        sl_multiplier=0,
-        size_multiplier=0,
-        max_trades_per_hour=0,
-        allow_trading=False        # ❌ NO TRADES - no movement
-    ),
-    MarketRegime.EVENT_RISK: RegimePlaybook(
-        time_stop_seconds=0,
-        target_multiplier=0,
-        sl_multiplier=0,
-        size_multiplier=0,
-        max_trades_per_hour=0,
-        allow_trading=False        # ❌ NO TRADES
-    ),
+    MarketRegime.VOL_EXPANSION: RegimePlaybook(30, 1.0, 1.0, 1.0, 10, True),
+    MarketRegime.TREND_CONTINUATION: RegimePlaybook(45, 1.0, 1.0, 0.8, 6, True),
+    MarketRegime.MEAN_REVERTING: RegimePlaybook(0, 0, 0, 0, 0, False),
+    MarketRegime.LOW_VOL_CHOP: RegimePlaybook(0, 0, 0, 0, 0, False),
+    MarketRegime.EVENT_RISK: RegimePlaybook(0, 0, 0, 0, 0, False),
 }
 
 
-# =============================================================================
-# TRADE FREQUENCY THROTTLE (PRO ENHANCEMENT - PER-INDEX + VOLATILITY-NORMALIZED)
-# =============================================================================
-# "Even good signals decay if overused"
-# PROFESSIONAL: Separate throttle per index, cooldowns scale with volatility
-
 class TradeFrequencyThrottle:
-    """Prevent overtrading by tracking cooldowns - PER INDEX with volatility scaling"""
+    """Cooldown management per index with volatility scaling"""
     
     def __init__(self):
-        # Base cooldown settings (seconds) - will be scaled by volatility
-        self.BASE_STRIKE_COOLDOWN = 120      # 2 min per strike
-        self.BASE_DIRECTION_COOLDOWN = 60    # 1 min per direction
-        self.BASE_FAST_WIN_COOLDOWN = 30     # 30s after quick win
-        
-        # PER-INDEX tracking (fix: NIFTY and BANKNIFTY should not share state)
-        self.last_trade_by_index_strike: Dict[str, Dict[int, float]] = {
-            'NIFTY': {},
-            'BANKNIFTY': {}
-        }
-        self.last_trade_by_index_direction: Dict[str, Dict[str, float]] = {
-            'NIFTY': {},
-            'BANKNIFTY': {}
-        }
-        self.last_fast_win_time_by_index: Dict[str, float] = {
-            'NIFTY': 0,
-            'BANKNIFTY': 0
-        }
-        
-        # Current volatility regime per index (for scaling cooldowns)
-        self.volatility_regime_by_index: Dict[str, int] = {
-            'NIFTY': 1,      # 0=LOW, 1=NORMAL, 2=HIGH, 3=EXTREME
-            'BANKNIFTY': 1
-        }
-        
-        # RE-ENTRY LOGIC: Track recent successful exits for re-entry opportunities
-        self.recent_exits: Dict[str, List[Dict]] = {
-            'NIFTY': [],
-            'BANKNIFTY': []
-        }
-        self.RE_ENTRY_WINDOW_SECONDS = 20  # Allow re-entry within 20s of exit
+        self.BASE_STRIKE_COOLDOWN = 60
+        self.BASE_DIRECTION_COOLDOWN = 30
+        self.BASE_FAST_WIN_COOLDOWN = 20
+        self.last_trade_by_index_strike: Dict[str, Dict[int, float]] = {'NIFTY': {}, 'BANKNIFTY': {}}
+        self.last_trade_by_index_direction: Dict[str, Dict[str, float]] = {'NIFTY': {}, 'BANKNIFTY': {}}
+        self.last_fast_win_time_by_index: Dict[str, float] = {'NIFTY': 0, 'BANKNIFTY': 0}
+        self.volatility_regime_by_index: Dict[str, int] = {'NIFTY': 1, 'BANKNIFTY': 1}
+        self.recent_exits: Dict[str, List[Dict]] = {'NIFTY': [], 'BANKNIFTY': []}
+        self.RE_ENTRY_WINDOW_SECONDS = 20
         
     def _get_scaled_cooldown(self, base_cooldown: float, index: str) -> float:
-        """Scale cooldown based on volatility - shorter in fast markets"""
+        """Scale cooldown: LOW=1.5x, NORMAL=1x, HIGH=0.6x, EXTREME=0.4x"""
         vol_regime = self.volatility_regime_by_index.get(index, 1)
-        
-        # Volatility scaling factors:
-        # LOW vol (0) = 1.5x cooldown (market slow, wait longer)
         # NORMAL vol (1) = 1.0x cooldown
         # HIGH vol (2) = 0.6x cooldown (market fast, shorter waits)
         # EXTREME vol (3) = 0.4x cooldown (rapid moves, capture more)
@@ -463,78 +277,54 @@ class TradeFrequencyThrottle:
         strikes = self.last_trade_by_index_strike.get(index, {})
         directions = self.last_trade_by_index_direction.get(index, {})
         last_fast_win = self.last_fast_win_time_by_index.get(index, 0)
-        
-        # Get volatility-scaled cooldowns
         strike_cooldown = self._get_scaled_cooldown(self.BASE_STRIKE_COOLDOWN, index)
         direction_cooldown = self._get_scaled_cooldown(self.BASE_DIRECTION_COOLDOWN, index)
         fast_win_cooldown = self._get_scaled_cooldown(self.BASE_FAST_WIN_COOLDOWN, index)
         
-        # Check strike cooldown
         if strike in strikes:
             elapsed = now - strikes[strike]
             if elapsed < strike_cooldown:
                 return False, f"{index} strike {strike} in cooldown ({int(strike_cooldown - elapsed)}s)"
-        
-        # Check direction cooldown
         if direction in directions:
             elapsed = now - directions[direction]
             if elapsed < direction_cooldown:
                 return False, f"{index} {direction} in cooldown ({int(direction_cooldown - elapsed)}s)"
-        
-        # Check fast win cooldown
         if now - last_fast_win < fast_win_cooldown:
             return False, f"{index} fast win cooldown active"
-            
         return True, ""
     
     def check_re_entry_opportunity(self, index: str, direction: str, regime: str) -> bool:
-        """Check if we can re-enter after a recent successful exit (PRO ENHANCEMENT)"""
         now = time.time()
         recent = self.recent_exits.get(index, [])
-        
-        # Clean old exits
         recent = [e for e in recent if now - e['time'] < self.RE_ENTRY_WINDOW_SECONDS]
         self.recent_exits[index] = recent
-        
-        # Look for matching re-entry opportunity
         for exit_info in recent:
             if (exit_info['direction'] == direction and 
                 exit_info['regime'] == regime and
                 exit_info['was_winner'] and
                 now - exit_info['time'] < self.RE_ENTRY_WINDOW_SECONDS):
                 return True
-        
         return False
     
     def record_trade(self, index: str, strike: int, direction: str, was_fast_win: bool = False):
-        """Record trade for cooldown tracking - PER INDEX"""
         now = time.time()
-        
-        # Initialize if needed
         if index not in self.last_trade_by_index_strike:
             self.last_trade_by_index_strike[index] = {}
         if index not in self.last_trade_by_index_direction:
             self.last_trade_by_index_direction[index] = {}
-            
         self.last_trade_by_index_strike[index][strike] = now
         self.last_trade_by_index_direction[index][direction] = now
         if was_fast_win:
             self.last_fast_win_time_by_index[index] = now
     
     def record_exit(self, index: str, direction: str, regime: str, was_winner: bool):
-        """Record exit for re-entry tracking (PRO ENHANCEMENT)"""
         if index not in self.recent_exits:
             self.recent_exits[index] = []
-            
         self.recent_exits[index].append({
-            'time': time.time(),
-            'direction': direction,
-            'regime': regime,
-            'was_winner': was_winner
+            'time': time.time(), 'direction': direction, 'regime': regime, 'was_winner': was_winner
         })
     
     def reset_session(self):
-        """Reset at start of new session"""
         for index in ['NIFTY', 'BANKNIFTY']:
             self.last_trade_by_index_strike[index] = {}
             self.last_trade_by_index_direction[index] = {}
@@ -542,44 +332,25 @@ class TradeFrequencyThrottle:
             self.recent_exits[index] = []
 
 
-# =============================================================================
-# OPTIONS MICROSTRUCTURE AWARENESS (CHATGPT PRO ENHANCEMENT #6)
-# =============================================================================
-# "Not prediction — damage control"
-
 @dataclass
 class OptionMicrostructure:
-    """Track option-specific metrics for damage control"""
-    # Delta thresholds (responsiveness)
-    MIN_DELTA: float = 0.40  # Minimum delta for tradeable options
-    
-    # Gamma spike detection
-    GAMMA_SPIKE_THRESHOLD: float = 0.05  # Flag if gamma > 5%
-    
-    # IV change tracking
+    """Track option-specific metrics for premium trap detection"""
+    MIN_DELTA: float = 0.40
+    GAMMA_SPIKE_THRESHOLD: float = 0.05
     iv_history: deque = field(default_factory=lambda: deque(maxlen=20))
     price_history: deque = field(default_factory=lambda: deque(maxlen=20))
     
     def update(self, price: float, iv: float):
-        """Update price and IV history"""
         self.price_history.append(price)
         self.iv_history.append(iv)
     
     def is_premium_trap(self) -> bool:
-        """
-        Detect premium trap: price up but IV down sharply
-        This means the move may not continue.
-        """
+        """Price up but IV down sharply = premium trap"""
         if len(self.price_history) < 5 or len(self.iv_history) < 5:
             return False
-            
         price_change = (self.price_history[-1] - self.price_history[-5]) / self.price_history[-5]
         iv_change = (self.iv_history[-1] - self.iv_history[-5]) / self.iv_history[-5] if self.iv_history[-5] > 0 else 0
-        
-        # Price up but IV down sharply = premium trap
-        if price_change > 0.02 and iv_change < -0.1:  # +2% price, -10% IV
-            return True
-        return False
+        return price_change > 0.02 and iv_change < -0.1
     
     def should_reduce_size(self) -> Tuple[bool, str]:
         """Check if we should reduce size due to microstructure"""
@@ -1345,23 +1116,33 @@ CONFIRMATION_SPREAD_MULT = 1.1     # ✓ Correct
 HOLD_VALIDATION_TIME = 2          # Check at 2s (was 4s - too late!)
 HOLD_MIN_MOMENTUM = 0.1           # Exit if momentum < this after 2s
 
-# v3.3.1: Time-of-day adaptive threshold (Issue B fix)
-# At open, spreads widen briefly - avoid exiting good opening trades too fast
-EARLY_IMPULSE_FAIL_LOSS_DEFAULT = -0.3    # Normal: exit at 2s if -₹0.3 loss
-EARLY_IMPULSE_FAIL_LOSS_OPEN = -0.5       # First 5 min: more tolerance for spread
-OPENING_BURST_MINUTES = 5                  # First 5 minutes after market open
+# 2-Stage Early Exit Thresholds (v3.4)
+# Stage 1 (2s): Tighter threshold - catch bad entries early
+# Stage 2 (5s): Looser threshold - give good entries room
+EARLY_IMPULSE_FAIL_2S = -0.5              # At 2s: exit if -₹0.5 loss
+EARLY_IMPULSE_FAIL_5S = -0.8              # At 5s: exit if -₹0.8 loss
+EARLY_IMPULSE_FAIL_OPEN_2S = -0.8         # Opening session 2s (wider spreads)
+EARLY_IMPULSE_FAIL_OPEN_5S = -1.2         # Opening session 5s
+OPENING_BURST_MINUTES = 5
 
-def get_impulse_failure_threshold() -> float:
-    """Get impulse failure threshold based on time since market open"""
+def get_impulse_failure_threshold(hold_time_seconds: float) -> float:
+    """
+    2-stage impulse failure threshold:
+    - At 2s: tighter (-0.5) to catch bad entries
+    - At 5s: looser (-0.8) to give good entries room
+    - Opening session: wider tolerance for spread noise
+    """
     from datetime import datetime, timedelta
     utc_now = datetime.utcnow()
     ist_now = utc_now + timedelta(hours=5, minutes=30)
     market_open = ist_now.replace(hour=9, minute=15, second=0, microsecond=0)
     minutes_since_open = (ist_now - market_open).total_seconds() / 60
+    is_opening = 0 <= minutes_since_open < OPENING_BURST_MINUTES
     
-    if 0 <= minutes_since_open < OPENING_BURST_MINUTES:
-        return EARLY_IMPULSE_FAIL_LOSS_OPEN  # -₹0.5 tolerance
-    return EARLY_IMPULSE_FAIL_LOSS_DEFAULT   # -₹0.3 normal
+    if hold_time_seconds < 5:
+        return EARLY_IMPULSE_FAIL_OPEN_2S if is_opening else EARLY_IMPULSE_FAIL_2S
+    else:
+        return EARLY_IMPULSE_FAIL_OPEN_5S if is_opening else EARLY_IMPULSE_FAIL_5S
 
 # =============================================================================
 # STRUCTURAL SL (CORRECT - DO NOT CHANGE)
@@ -1370,10 +1151,13 @@ MIN_SL_RS = 2.5               # ✓ Correct
 SL_SPREAD_MULT = 2.2          # ✓ Correct
 
 # =============================================================================
-# MICRO TARGETS (CORRECT - DO NOT CHANGE)
+# MICRO TARGETS
 # =============================================================================
-TARGET_1_RS = 1.4             # ✓ Correct
-TARGET_2_RS = 2.6             # ✓ Correct
+TARGET_1_RS = 1.4             # First target: +₹1.4 (50% exit) - unchanged
+TARGET_2_RS = 3.0             # v3.4: Increased from 2.6 to 3.0
+
+# v3.4: Opening session target expansion (9:20-9:30)
+OPENING_TARGET_2_BONUS = 0.8  # Add ₹0.8 to TARGET_2 during opening
 PARTIAL_EXIT_PCT = 0.5
 
 TARGET_RR_RATIO = 1.5
@@ -1396,15 +1180,15 @@ FAST_SCRATCH_SPREAD_EXPAND = 1.3
 BREAKOUT_SPEED_MULT = 1.3         # price_change_1s > avg_5s × 1.3 required
 
 # =============================================================================
-# VWAP AS FILTER (CORRECT - DO NOT CHANGE)
+# VWAP AS FILTER
 # =============================================================================
-VWAP_TOLERANCE_PCT = 0.0015
+VWAP_TOLERANCE_PCT = 0.0025   # v3.4: Increased from 0.15% to 0.25%
 
 # =============================================================================
 # TIME STOPS
 # =============================================================================
-MAX_HOLD_SECONDS = 35
-TIME_STOP_FINAL = 45
+MAX_HOLD_SECONDS = 45         # v3.4: Increased from 35s to allow more time for move
+TIME_STOP_FINAL = 55          # v3.4: Adjusted accordingly
 
 # =============================================================================
 # VOLUME PROXY SYSTEM (v3.3 - NO OPTION VOLUME!)
@@ -1418,8 +1202,9 @@ VOLUME_PROXY_TICK_WEIGHT = 0.3
 VOLUME_PROXY_BOOK_WEIGHT = 0.3
 
 # Tick intensity = tick_rate_1s / tick_rate_5s_avg
-# v3.3.1: ADAPTIVE to regime (Issue A fix)
-MIN_TICK_INTENSITY_DEFAULT = 1.2      # Default threshold
+# v3.4: ADAPTIVE to regime AND time of day
+MIN_TICK_INTENSITY_DEFAULT = 1.2      # Default threshold (morning)
+MIN_TICK_INTENSITY_AFTERNOON = 1.1    # v3.4: Lower threshold after 1 PM
 MIN_TICK_INTENSITY_VOL_EXPANSION = 1.15  # Open & close → many ticks anyway
 MIN_TICK_INTENSITY_TREND = 1.25       # Mid-momentum needs stronger participation
 MIN_TICK_INTENSITY_BREAKOUT = 1.25    # Breakout needs participation (Issue C)
@@ -1428,58 +1213,64 @@ MIN_TICK_INTENSITY_BREAKOUT = 1.25    # Breakout needs participation (Issue C)
 MIN_TICK_INTENSITY = MIN_TICK_INTENSITY_DEFAULT
 
 def get_tick_intensity_threshold(regime: 'MarketRegime') -> float:
-    """Get tick intensity threshold based on market regime"""
-    if regime == MarketRegime.VOL_EXPANSION:
-        return MIN_TICK_INTENSITY_VOL_EXPANSION
-    elif regime == MarketRegime.TREND_CONTINUATION:
-        return MIN_TICK_INTENSITY_TREND
+    """Get tick intensity threshold based on market regime AND time of day"""
+    from datetime import datetime
+    now = datetime.now()
+    
+    # v3.4: Lower threshold in afternoon (after 1 PM)
+    if now.hour >= 13:
+        base_threshold = MIN_TICK_INTENSITY_AFTERNOON
     else:
-        return MIN_TICK_INTENSITY_DEFAULT
+        base_threshold = MIN_TICK_INTENSITY_DEFAULT
+    
+    # Regime-based adjustment
+    if regime == MarketRegime.VOL_EXPANSION:
+        return min(base_threshold, MIN_TICK_INTENSITY_VOL_EXPANSION)
+    elif regime == MarketRegime.TREND_CONTINUATION:
+        return max(base_threshold, MIN_TICK_INTENSITY_TREND)
+    else:
+        return base_threshold
 
-# =============================================================================
-# PAUSE RULES (v3.3 NON-NEGOTIABLE)
-# =============================================================================
-# Impulse comes in WAVES. Pause when wave ends.
-CONSECUTIVE_SL_PAUSE_COUNT = 2    # Pause after 2 consecutive SL hits
-SCRATCH_PAUSE_COUNT = 5           # Pause after 5 scratches
-PAUSE_WINDOW_MINUTES = 15         # Within this window
-PAUSE_DURATION_MINUTES = 15       # Pause for 15 minutes
-CONSECUTIVE_SL_PAUSE_MINUTES = 20 # Pause duration
+# Pause Rules
+CONSECUTIVE_SL_PAUSE_COUNT = 2
+SL_PAUSE_WINDOW_MINUTES = 10
+SCRATCH_PAUSE_COUNT = 7
+PAUSE_WINDOW_MINUTES = 15
+PAUSE_DURATION_MINUTES = 12
+CONSECUTIVE_SL_PAUSE_MINUTES = 12
 
-# SPREAD FILTER
+# Spread Filter
 SPREAD_PERCENTILE = 40
 MAX_SPREAD_PCT = 0.004
 
-# EMA TREND FILTER
+# EMA Filter
 EMA_FAST = 9
 EMA_SLOW = 21
+EMA_REQUIRED = False
+EMA_BIAS_ONLY = True
+EMA_FLAT_THRESHOLD = 0.5
 
-# TIME WINDOW FILTER
-# FIX v3.3.3: Changed morning start from 9:20 to 9:35
-# Opening 9:15-9:35 is "algo fakeout zone" - dealers hunting stops
-TRADING_WINDOWS = [
-    (9, 35, 10, 45),   # Morning session: 9:35 AM - 10:45 AM (after opening settles)
-    (14, 15, 15, 0),   # Afternoon session: 2:15 PM - 3:00 PM
-]
+# Trading Windows (morning 9:20-10:45, afternoon 14:15-15:00)
+TRADING_WINDOWS = [(9, 20, 10, 45), (14, 15, 15, 0)]
+OPENING_SESSION_START = (9, 20)
+OPENING_SESSION_END = (9, 30)
 
-# =============================================================================
-# DAILY LIMITS - HARD ENFORCED
-# =============================================================================
+# Daily Limits
 MAX_DAILY_TRADES = 25
 MAX_DAILY_LOSS_PCT = 1.5
 MAX_DAILY_PROFIT_PCT = 2.5
 COOLDOWN_AFTER_LOSSES = 3
-COOLDOWN_SECONDS = 180
+COOLDOWN_SECONDS = 120
 
-# Keep ATR multipliers as fallback
+# ATR Multipliers
 DEFAULT_TARGET_ATR_MULT = 1.5
 DEFAULT_SL_ATR_MULT = 0.75
 MIN_TARGET_POINTS = 1.8
 MAX_TARGET_POINTS = 3.5
 
-# Legacy constants for backward compatibility
-FAST_RANGE_MULT = 1.25        # Updated from 1.6
-FAST_VOLUME_MULT = 1.2        # Updated from 1.8
+# Legacy constants
+FAST_RANGE_MULT = 1.25
+FAST_VOLUME_MULT = 1.2
 FAST_LOOKBACK_SECONDS = 5
 RANGE_EXPANSION_PERCENTILE = 70
 RANGE_LOOKBACK = 10
@@ -1488,15 +1279,9 @@ VOLUME_LOOKBACK = 15
 
 
 def is_trading_window() -> bool:
-    """
-    Check if current time is within trading windows.
-    Trade only during high volatility windows:
-    - 9:20 - 10:45 AM (Morning session)
-    - 2:15 - 3:00 PM (Afternoon session)
-    """
+    """Check if current time is within trading windows (9:20-10:45 or 14:15-15:00)"""
     now = datetime.now()
     current_minutes = now.hour * 60 + now.minute
-    
     for start_h, start_m, end_h, end_m in TRADING_WINDOWS:
         start_minutes = start_h * 60 + start_m
         end_minutes = end_h * 60 + end_m
@@ -1505,37 +1290,56 @@ def is_trading_window() -> bool:
     return False
 
 
+def is_opening_session() -> bool:
+    """Check if in opening session (9:20-9:30) for expanded targets"""
+    now = datetime.now()
+    start_minutes = OPENING_SESSION_START[0] * 60 + OPENING_SESSION_START[1]
+    end_minutes = OPENING_SESSION_END[0] * 60 + OPENING_SESSION_END[1]
+    current_minutes = now.hour * 60 + now.minute
+    return start_minutes <= current_minutes <= end_minutes
+
+
+# Momentum Override (bypass EMA when strong momentum detected)
+MOMENTUM_OVERRIDE_THRESHOLD = 8
+MOMENTUM_OVERRIDE_TICK_INTENSITY = 1.3
+MOMENTUM_OVERRIDE_VWAP_REQUIRED = True
+
+
+def check_momentum_override(index_move_5s: float, tick_intensity: float, 
+                           price_vs_vwap: float, is_ce: bool) -> Tuple[bool, str]:
+    """Allow trading when index moves 8+ points in 5s with participation"""
+    if abs(index_move_5s) < MOMENTUM_OVERRIDE_THRESHOLD:
+        return False, f"Index move {index_move_5s:.1f} < {MOMENTUM_OVERRIDE_THRESHOLD}"
+    if tick_intensity < MOMENTUM_OVERRIDE_TICK_INTENSITY:
+        return False, f"Tick intensity {tick_intensity:.2f} < {MOMENTUM_OVERRIDE_TICK_INTENSITY}"
+    if MOMENTUM_OVERRIDE_VWAP_REQUIRED:
+        if is_ce and price_vs_vwap < -0.001:
+            return False, "CE but price below VWAP"
+        if not is_ce and price_vs_vwap > 0.001:
+            return False, "PE but price above VWAP"
+    if is_ce and index_move_5s < 0:
+        return False, "CE but index moving down"
+    if not is_ce and index_move_5s > 0:
+        return False, "PE but index moving up"
+    return True, f"Momentum override: {index_move_5s:.1f}pt move, tick={tick_intensity:.2f}"
+
+
+def get_opening_adjusted_target2(base_target2: float) -> float:
+    """Get adjusted TARGET_2 during opening session (adds bonus)"""
+    if is_opening_session():
+        return base_target2 + OPENING_TARGET_2_BONUS
+    return base_target2
+
+
 def get_structural_sl(entry_price: float, spread: float = 0.5, bid_cluster_low: float = 0.0) -> Tuple[float, float]:
-    """
-    STRUCTURAL SL (v3.1) - Not wider, SMARTER
-    
-    ATM options wiggle ₹1.8-2.2 even in clean moves.
-    Old ₹1.75 SL was inside normal noise → instant stopouts.
-    
-    SL = max(₹2.5, spread × 2.2, bid_cluster_low)
-    
-    This does NOT increase risk - it REMOVES noise stopouts.
-    
-    Returns: (sl_price, sl_points)
-    """
-    # Component 1: Minimum fixed SL
-    sl_from_fixed = MIN_SL_RS  # ₹2.5
-    
-    # Component 2: Spread-based SL (don't let SL be inside spread noise)
-    sl_from_spread = spread * SL_SPREAD_MULT  # spread × 2.2
-    
-    # Component 3: Bid cluster low (if available)
+    """Calculate structural SL: max(₹2.5, spread×2.2, bid_cluster_low), capped at ₹4"""
+    sl_from_fixed = MIN_SL_RS
+    sl_from_spread = spread * SL_SPREAD_MULT
     sl_from_cluster = 0.0
     if bid_cluster_low > 0 and bid_cluster_low < entry_price:
         sl_from_cluster = entry_price - bid_cluster_low
-    
-    # Take the maximum (smartest, not widest)
     sl_points = max(sl_from_fixed, sl_from_spread, sl_from_cluster)
-    
-    # Cap at reasonable max for scalping (don't let SL be too wide)
-    sl_points = min(sl_points, 4.0)  # Max ₹4 SL for scalping
-    
-    # Calculate SL price (always below entry for bought options)
+    sl_points = min(sl_points, 4.0)
     sl_price = entry_price - sl_points
     
     return sl_price, sl_points
@@ -1586,7 +1390,7 @@ BREAKEVEN_ACTIVATION_PCT = 0.5  # Move to breakeven after 50% profit (give room!
 # RISK MANAGEMENT - HARD ENFORCED (Survival > Efficiency)
 # =============================================================================
 MAX_DAILY_LOSS = 4500         # 1.5% of 300000 = ₹4500 HARD KILL SWITCH
-MAX_DAILY_TRADES_LIMIT = 25   # Hard limit - prevents overtrading
+MAX_DAILY_TRADES_LIMIT = 30   # v3.4: Increased from 25 to 30 (earlier start)
 MAX_CONSECUTIVE_LOSSES = 4    # Pause after 4 consecutive losses
 MAX_POSITIONS = 1             # Only 1 position at a time (FOCUS!)
 
@@ -1809,15 +1613,25 @@ class Position:
     entry_atr: float = 0.0
     volatility_regime: int = 1
     
-    # =================================================================
-    # v3.3.1: DIAGNOSTIC FIELDS FOR POST-TRADE ANALYSIS
-    # =================================================================
-    # These fields are critical for tuning after ~50 trades
-    tick_intensity_at_entry: float = 0.0    # tick_rate_1s / tick_rate_5s at entry
-    spread_at_entry: float = 0.0            # Bid-ask spread at entry
-    index_1s_delta_at_entry: float = 0.0    # Index 1s price change at entry
-    time_to_first_profit: float = 0.0       # Seconds to reach +₹0.3 (or -1 if never)
-    max_profit_time: float = 0.0            # Seconds to reach highest price
+    # Diagnostic fields for post-trade analysis
+    tick_intensity_at_entry: float = 0.0
+    spread_at_entry: float = 0.0
+    index_1s_delta_at_entry: float = 0.0
+    time_to_first_profit: float = 0.0
+    max_profit_time: float = 0.0
+    
+    # Entry quality fields (v3.4 FIX - these were missing!)
+    entry_momentum: float = 0.0
+    entry_ema_alignment: bool = False
+    entry_consecutive_ticks: int = 0
+    entry_index_vs_vwap: str = ""
+    entry_option_vs_vwap: str = ""
+    regime: str = ""
+    trade_quality_score: float = 0.0
+    range_percentile: float = 0.0
+    volume_percentile: float = 0.0
+    spread_percentile: float = 0.0
+    index_trend_strength: float = 0.0
     
     def to_dict(self) -> Dict:
         # Calculate lot size based on index
@@ -1965,10 +1779,17 @@ class OrderManagementSystem:
                       pattern: str, target: float, stop_loss: float, 
                       index_entry_price: float = 0.0,
                       entry_atr: float = 0.0, volatility_regime: int = 1,
-                      # v3.3.1: Diagnostic fields
                       tick_intensity: float = 0.0,
                       spread_at_entry: float = 0.0,
-                      index_1s_delta: float = 0.0) -> Position:
+                      index_1s_delta: float = 0.0,
+                      # v3.4: Entry quality fields
+                      entry_momentum: float = 0.0,
+                      entry_ema_alignment: bool = False,
+                      entry_consecutive_ticks: int = 0,
+                      entry_index_vs_vwap: str = "",
+                      entry_option_vs_vwap: str = "",
+                      regime: str = "",
+                      trade_quality_score: float = 0.0) -> Position:
         """Create position from filled order with ATR-based dynamic targets"""
         with self._lock:
             self.position_counter += 1
@@ -1986,20 +1807,27 @@ class OrderManagementSystem:
                 entry_time=order.filled_time,
                 index_entry_price=index_entry_price,
                 current_price=order.filled_price,
-                highest_price=order.filled_price,  # Initialize highest price
+                highest_price=order.filled_price,
                 target_price=target,
                 stop_loss_price=stop_loss,
-                initial_stop_loss=stop_loss,  # Store original SL
+                initial_stop_loss=stop_loss,
                 trailing_stop_active=False,
                 pattern=pattern,
                 entry_atr=entry_atr,
                 volatility_regime=volatility_regime,
-                # v3.3.1: Diagnostic fields
                 tick_intensity_at_entry=tick_intensity,
                 spread_at_entry=spread_at_entry,
                 index_1s_delta_at_entry=index_1s_delta,
-                time_to_first_profit=-1.0,  # Will be set when +0.3 is reached
-                max_profit_time=0.0
+                time_to_first_profit=-1.0,
+                max_profit_time=0.0,
+                # v3.4: Entry quality fields
+                entry_momentum=entry_momentum,
+                entry_ema_alignment=entry_ema_alignment,
+                entry_consecutive_ticks=entry_consecutive_ticks,
+                entry_index_vs_vwap=entry_index_vs_vwap,
+                entry_option_vs_vwap=entry_option_vs_vwap,
+                regime=regime,
+                trade_quality_score=trade_quality_score
             )
             
             self.positions[position_id] = position
@@ -2223,7 +2051,7 @@ class TechnicalEngine:
         self._candle_start_time = time.time()
         self._candle_interval = 60  # 1-minute candles
         self._warmup_complete = False
-        self._warmup_ticks_required = 100  # Need 100 ticks before reliable indicators
+        self._warmup_ticks_required = 50   # v3.4: Reduced from 100 to 50 for faster start
     
     def add_tick(self, price: float, volume: int = 1) -> None:
         """Add tick and recalculate (thread-safe)"""
@@ -2730,6 +2558,39 @@ class IndexMonitor:
             self.option_tas[symbol].add_tick(price, volume)
             self._spreads[symbol] = ask - bid
     
+    def clear_stale_options(self, valid_strikes: List[int]) -> int:
+        """
+        Remove options that are no longer near ATM (v3.4 FIX)
+        
+        This prevents trading OTM options when ATM shifts.
+        Called by strategy_engine when ATM shifts significantly.
+        
+        Args:
+            valid_strikes: List of strikes to KEEP (new ATM±1)
+            
+        Returns:
+            Number of options removed
+        """
+        with self._lock:
+            stale_symbols = []
+            for symbol in list(self.option_tas.keys()):
+                # Extract strike from symbol (e.g., "NIFTY25100CE" -> 25100)
+                strike_str = symbol.replace(self.index_name, "").replace("CE", "").replace("PE", "")
+                digits = ''.join(filter(str.isdigit, strike_str))
+                if digits:
+                    strike = int(digits[-5:]) if len(digits) >= 5 else int(digits)
+                    if strike not in valid_strikes:
+                        stale_symbols.append(symbol)
+            
+            # Remove stale options
+            for symbol in stale_symbols:
+                del self.option_tas[symbol]
+                if symbol in self._spreads:
+                    del self._spreads[symbol]
+                logger.info(f"🗑️ Removed stale option: {symbol} (ATM shifted)")
+            
+            return len(stale_symbols)
+    
     def get_signals(self) -> List[Tuple[str, ScalpPattern, float, Dict]]:
         """
         CHATGPT SCALPING FRAMEWORK:
@@ -2749,9 +2610,9 @@ class IndexMonitor:
                 return signals
             
             # ========================================
-            # STEP 0: WARMUP CHECK (v3.3.2)
+            # STEP 0: WARMUP CHECK (v3.4)
             # ========================================
-            # Need 100+ ticks for reliable indicators
+            # Need 50+ ticks for reliable indicators (reduced from 100)
             if not self.index_ta.warmup_complete:
                 return signals  # Still warming up - indicators unreliable
             
@@ -2788,6 +2649,23 @@ class IndexMonitor:
             for symbol, opt_ta in self.option_tas.items():
                 if not opt_ta.ready():
                     continue
+                
+                # ========================================
+                # STEP 2.5: ATM DISTANCE CHECK (v3.4 FIX - CRITICAL)
+                # ========================================
+                # NEVER trade options more than 1 strike from ATM
+                # This prevents OTM trades when ATM shifts but resubscription is pending
+                strike_str = symbol.replace(self.index_name, "").replace("CE", "").replace("PE", "")
+                digits = ''.join(filter(str.isdigit, strike_str))
+                if digits:
+                    option_strike = int(digits[-5:]) if len(digits) >= 5 else int(digits)
+                    atm_distance = abs(option_strike - self._atm_strike)
+                    max_distance = self.strike_interval * 1.5  # Allow ATM±1 (with small buffer)
+                    
+                    if atm_distance > max_distance:
+                        # This option is OTM - skip it
+                        logger.debug(f"⚠️ SKIP OTM: {symbol} (strike={option_strike}, ATM={self._atm_strike}, distance={atm_distance})")
+                        continue
                 
                 spread = self._spreads.get(symbol, 999)
                 is_ce = "CE" in symbol
@@ -2866,28 +2744,52 @@ class IndexMonitor:
                 if opt_price < (opt_vwap - vwap_tolerance):
                     continue  # Option must be near or above VWAP (not strictly above)
                 
-                # Index VWAP check - direction filter only (not strict)
-                idx_vwap_tolerance = idx_vwap * 0.001  # 0.1% tolerance for index
+                # Index VWAP check - STRICT direction filter
+                # CE: Index must be at or above VWAP
+                # PE: Index must be at or below VWAP
                 if is_ce:
-                    if idx_price < (idx_vwap - idx_vwap_tolerance):
-                        continue  # Index roughly above VWAP (bullish)
+                    if idx_price < idx_vwap:
+                        continue  # CE needs index above VWAP
                 else:
-                    if idx_price > (idx_vwap + idx_vwap_tolerance):
-                        continue  # Index roughly below VWAP (bearish)
+                    if idx_price > idx_vwap:
+                        continue  # PE needs index below VWAP
                 
                 # ========================================
-                # STEP 5: EMA TREND CONFIRMATION
+                # STEP 5: EMA TREND CONFIRMATION (v3.4 UPDATED)
                 # ========================================
+                # v3.4: EMA is now BIAS, not GATE
+                # Allow momentum override when EMAs are flat/transitioning
+                
+                ema_diff = abs(self.index_ta.ema_9 - self.index_ta.ema_21)
+                ema_is_flat = ema_diff < EMA_FLAT_THRESHOLD
+                
+                # Calculate index 5-second move for momentum override
+                idx_move_5s = idx_momentum * 5 if idx_momentum else 0  # Approximate 5s move
+                idx_vs_vwap_pct = (idx_price - idx_vwap) / idx_vwap if idx_vwap > 0 else 0
+                
+                # Check for momentum override (v3.4)
+                momentum_override_allowed, override_reason = check_momentum_override(
+                    idx_move_5s, tick_intensity, idx_vs_vwap_pct, is_ce
+                )
+                
+                # EMA check with fallback
+                ema_aligned = False
                 if is_ce:
-                    # Calls: 9 EMA > 21 EMA (bullish)
-                    if not idx_ema_bullish:
-                        continue
-                    if opt_ema_9 <= opt_ema_21:
-                        continue  # Option EMA must also be bullish
+                    ema_aligned = idx_ema_bullish
                 else:
-                    # Puts: 9 EMA < 21 EMA (bearish index = put premium up)
-                    if not idx_ema_bearish:
-                        continue
+                    ema_aligned = idx_ema_bearish
+                
+                # v3.4: Allow trade if EMA aligned OR (EMA flat + momentum override)
+                if not ema_aligned:
+                    if EMA_BIAS_ONLY and ema_is_flat and momentum_override_allowed:
+                        logger.debug(f"📈 Momentum override for {symbol}: {override_reason}")
+                    else:
+                        continue  # Neither EMA nor momentum override
+                
+                # Option EMA check (less strict in v3.4)
+                if is_ce and not ema_is_flat:
+                    if opt_ema_9 <= opt_ema_21 and not momentum_override_allowed:
+                        continue  # Option EMA must also be bullish (unless momentum override)
                 
                 # ========================================
                 # STEP 6: BREAKOUT TRIGGER
@@ -3116,8 +3018,9 @@ class ScalpingEngine:
         self.last_trade_times: Dict[str, float] = {}
         self.min_trade_interval = MIN_TRADE_INTERVAL  # Seconds between trades per index
         
-        # v3.3 PAUSE TRACKING (impulse comes in waves)
+        # v3.4 PAUSE TRACKING (impulse comes in waves)
         self.consecutive_sl_hits = 0       # Count consecutive SL exits
+        self.sl_timestamps: deque = deque(maxlen=10)  # v3.4: Track SL times for time-based pause
         self.scratches_in_window = 0       # Count scratches in 15 min window
         self.scratch_timestamps: deque = deque(maxlen=20)  # Track scratch times
         self.pause_until = 0.0             # Pause until this timestamp
@@ -3151,6 +3054,24 @@ class ScalpingEngine:
                       price: float, bid: float, ask: float, volume: int = 1) -> None:
         if index_name in self.monitors:
             self.monitors[index_name].update_option(strike, option_type, price, bid, ask, volume)
+    
+    def clear_stale_options(self, index_name: str, valid_strikes: List[int]) -> int:
+        """
+        Clear stale options when ATM shifts (v3.4 FIX)
+        
+        This prevents the engine from trading OTM options when market moves.
+        Called by strategy_engine when ATM shifts significantly.
+        
+        Args:
+            index_name: NIFTY or BANKNIFTY
+            valid_strikes: List of strikes to KEEP (new ATM±1)
+            
+        Returns:
+            Number of options removed
+        """
+        if index_name in self.monitors:
+            return self.monitors[index_name].clear_stale_options(valid_strikes)
+        return 0
     
     def _check_limits(self) -> bool:
         """
@@ -3227,6 +3148,10 @@ class ScalpingEngine:
         new_positions = []
         
         for index_name, monitor in self.monitors.items():
+            # v3.4 SAFEGUARD: Double-check index is enabled (backup for get_signals check)
+            if index_name not in ENABLED_INDICES:
+                continue
+            
             if not self._can_trade_index(index_name):
                 continue
             
@@ -3258,24 +3183,25 @@ class ScalpingEngine:
             idx_momentum = indicators.get('idx_momentum', 0)
             idx_rsi = indicators.get('idx_rsi', 50)
             
-            # CE: Index must be rising with momentum
-            # PE: Index must be falling with momentum  
+            # Direction check - INDEX must support the trade
+            # CE: Index rising, PE: Index falling
             if option_type == "CE":
-                if idx_momentum < 2.0:  # Need clear upward momentum
+                if idx_momentum < 1.0:  # Need upward momentum (relaxed from 2.0)
                     continue
-                if idx_rsi > 70:  # Don't buy CE when overbought
+                if idx_rsi > 75:  # Don't buy CE when extremely overbought
                     continue
             else:  # PE
-                if idx_momentum > -2.0:  # Need clear downward momentum
+                if idx_momentum > -1.0:  # Need downward momentum (relaxed from -2.0)
                     continue
-                if idx_rsi < 30:  # Don't buy PE when oversold
+                if idx_rsi < 25:  # Don't buy PE when extremely oversold
                     continue
-                
-                position = self._execute_entry(
-                    index_name, monitor, symbol, pattern, confidence, indicators
-                )
-                if position:
-                    new_positions.append(position)
+            
+            # BUG FIX: _execute_entry was INSIDE PE block - now outside
+            position = self._execute_entry(
+                index_name, monitor, symbol, pattern, confidence, indicators
+            )
+            if position:
+                new_positions.append(position)
         
         return new_positions
     
@@ -3397,25 +3323,29 @@ class ScalpingEngine:
         consecutive_up = indicators.get('consecutive_up', 0)
         
         # =================================================================
-        # STRUCTURAL SL + SCALE-OUT TARGETS (v3.1)
+        # STRUCTURAL SL + SCALE-OUT TARGETS (v3.4)
         # =================================================================
         # SL = max(₹2.5, spread × 2.2) - removes noise stopouts
-        # Target 1: +₹1.8 → exit 50%
-        # Target 2: +₹3.2 → exit remaining
+        # Target 1: +₹1.4 → exit 50%
+        # Target 2: +₹3.0 (or +₹3.8 during opening) → exit remaining
         
         stop_loss_price, sl_points = get_structural_sl(price, spread)
         
+        # v3.4: Get opening-adjusted TARGET_2
+        adjusted_target_2 = get_opening_adjusted_target2(TARGET_2_RS)
+        
         # Scale-out targets
-        target_1 = price + TARGET_1_RS  # +₹1.8 (50% exit)
-        target_2 = price + TARGET_2_RS  # +₹3.2 (final exit)
+        target_1 = price + TARGET_1_RS  # +₹1.4 (50% exit)
+        target_2 = price + adjusted_target_2  # +₹3.0 or +₹3.8 during opening (final exit)
         target_price = target_2  # Primary target for position tracking
-        target_points = TARGET_2_RS
+        target_points = adjusted_target_2
         
         # Log entry with scale-out targets
+        opening_flag = " [OPENING]" if is_opening_session() else ""
         logger.info(
-            f"📊 SCALP ENTRY v3.1: {symbol} @ ₹{price:.1f} | "
+            f"📊 SCALP ENTRY v3.4{opening_flag}: {symbol} @ ₹{price:.1f} | "
             f"SL: ₹{sl_points:.2f} (structural) | "
-            f"T1: +₹{TARGET_1_RS} (50%) | T2: +₹{TARGET_2_RS} (50%) | "
+            f"T1: +₹{TARGET_1_RS} (50%) | T2: +₹{adjusted_target_2:.1f} (50%) | "
             f"Dir: {consecutive_up}↑"
         )
         
@@ -3458,12 +3388,27 @@ class ScalpingEngine:
             actual_target = order.filled_price + target_points
             actual_sl = order.filled_price - sl_points
             
-            # v3.3.1: Get diagnostic fields from indicators
+            # Get diagnostic fields from indicators
             tick_intensity = indicators.get('tick_intensity', 0.0)
             index_1s_delta = indicators.get('idx_price_change_1s', 0.0)
             if index_1s_delta == 0.0:
-                # Fallback: calculate from index TA if available
                 index_1s_delta = monitor.index_ta.price_change_1s if hasattr(monitor.index_ta, 'price_change_1s') else 0.0
+            
+            # v3.4: Extract entry quality fields
+            idx_momentum = indicators.get('idx_momentum', 0.0)
+            idx_vwap = indicators.get('idx_vwap', 0.0)
+            opt_vwap = indicators.get('opt_vwap', 0.0)
+            idx_ema_bullish = indicators.get('idx_ema_bullish', False)
+            idx_ema_bearish = indicators.get('idx_ema_bearish', False)
+            ema_aligned = idx_ema_bullish if option_type == "CE" else idx_ema_bearish
+            quality_score = indicators.get('quality_score', 0.0)
+            
+            # Format VWAP relationship
+            idx_vs_vwap = "ABOVE" if monitor.spot_price > idx_vwap else "BELOW"
+            opt_vs_vwap = "ABOVE" if price > opt_vwap else "BELOW"
+            
+            # Get regime
+            stable_regime = _regime_hysteresis.get_stable_regime(index_name)
             
             position = self.oms.open_position(
                 order=order,
@@ -3476,10 +3421,17 @@ class ScalpingEngine:
                 index_entry_price=monitor.spot_price,
                 entry_atr=opt_ta.atr,
                 volatility_regime=opt_ta.volatility_regime,
-                # v3.3.1: Diagnostic fields
                 tick_intensity=tick_intensity,
                 spread_at_entry=spread,
-                index_1s_delta=index_1s_delta
+                index_1s_delta=index_1s_delta,
+                # v3.4: Entry quality fields
+                entry_momentum=idx_momentum,
+                entry_ema_alignment=ema_aligned,
+                entry_consecutive_ticks=consecutive_up,
+                entry_index_vs_vwap=idx_vs_vwap,
+                entry_option_vs_vwap=opt_vs_vwap,
+                regime=stable_regime.value if stable_regime else "",
+                trade_quality_score=quality_score
             )
             
             self.last_trade_times[index_name] = time.time()
@@ -3636,15 +3588,17 @@ class ScalpingEngine:
                     continue
                 
                 # =================================================================
-                # EXIT 4: EARLY IMPULSE FAILURE (v3.3) - Check at 2s
+                # EXIT 4: 2-STAGE EARLY IMPULSE FAILURE (v3.4)
                 # =================================================================
-                # Good scalps show intent in 1-2 seconds
-                # If already losing at 2s → impulse failed
-                # v3.3.1: Time-of-day adaptive threshold (Issue B fix)
+                # Stage 1 (2-5s): Tighter threshold, no recovery check
+                # Stage 2 (5s+): Looser threshold WITH recovery check
+                
+                # Calculate max favorable excursion (MFE) - how much profit did we see?
+                max_profit = position.highest_price - position.entry_price
+                
                 if HOLD_VALIDATION_TIME <= hold_time < 5:
-                    # Check if already in loss at 2s
-                    # Use adaptive threshold: -0.5 in first 5min, -0.3 normally
-                    impulse_fail_threshold = get_impulse_failure_threshold()
+                    # Stage 1: 2-5s - strict check, no mercy
+                    impulse_fail_threshold = get_impulse_failure_threshold(hold_time)
                     if profit_points < impulse_fail_threshold:
                         exits.append((pos_id, "EARLY_IMPULSE_FAIL", bid_price))
                         logger.info(f"⚡ EARLY_IMPULSE_FAIL: {position.symbol} at {hold_time:.0f}s - "
@@ -3658,6 +3612,18 @@ class ScalpingEngine:
                     if not momentum_ok and profit_points < 0.3:
                         exits.append((pos_id, "HOLD_VALIDATION_FAIL", bid_price))
                         logger.info(f"⚠️ HOLD_VALIDATION: {position.symbol} at {hold_time:.0f}s - momentum died")
+                        continue
+                
+                elif 5 <= hold_time < 8:
+                    # Stage 2: 5-8s - with RECOVERY CHECK
+                    # Only kill if BOTH: still losing AND never showed strength
+                    impulse_fail_threshold = get_impulse_failure_threshold(hold_time)
+                    
+                    # Recovery check: if trade showed strength (MFE > 0.4), don't kill it
+                    if profit_points < impulse_fail_threshold and max_profit < 0.4:
+                        exits.append((pos_id, "EARLY_IMPULSE_FAIL", bid_price))
+                        logger.info(f"⚡ EARLY_IMPULSE_FAIL: {position.symbol} at {hold_time:.0f}s - "
+                                   f"P&L: ₹{profit_points:.2f}, MFE: ₹{max_profit:.2f} (never showed strength)")
                         continue
                 
                 # =================================================================
@@ -3766,26 +3732,31 @@ class ScalpingEngine:
                 if not is_winner:
                     self.daily_loss += abs(pnl)
                     self.consecutive_losses += 1
+                    now = time.time()
                     
-                    # v3.3: Track consecutive SL hits and scratches
+                    # v3.4: Track SL hits with timestamps for time-based pause
                     if reason in ['HARD_SL', 'STOP_LOSS']:
                         self.consecutive_sl_hits += 1
+                        self.sl_timestamps.append(now)  # v3.4: Track SL time
                     else:
                         self.consecutive_sl_hits = 0  # Reset on non-SL loss
                     
                     if reason in ['FAST_SCRATCH', 'EARLY_IMPULSE_FAIL', 'HOLD_VALIDATION_FAIL']:
-                        now = time.time()
                         self.scratch_timestamps.append(now)
                         # Count scratches in last 15 minutes
                         window_start = now - (PAUSE_WINDOW_MINUTES * 60)
                         self.scratches_in_window = sum(1 for t in self.scratch_timestamps if t >= window_start)
                     
-                    # v3.3: PAUSE RULES (non-negotiable)
-                    if self.consecutive_sl_hits >= CONSECUTIVE_SL_PAUSE_COUNT:
+                    # v3.4: TIME-BASED SL PAUSE (2 SLs within 10 minutes)
+                    sl_window_start = now - (SL_PAUSE_WINDOW_MINUTES * 60)
+                    recent_sl_count = sum(1 for t in self.sl_timestamps if t >= sl_window_start)
+                    
+                    if recent_sl_count >= CONSECUTIVE_SL_PAUSE_COUNT:
                         self.pause_until = time.time() + (PAUSE_DURATION_MINUTES * 60)
-                        self.last_pause_reason = f"{self.consecutive_sl_hits} consecutive SL hits"
+                        self.last_pause_reason = f"{recent_sl_count} SL hits in {SL_PAUSE_WINDOW_MINUTES} min"
                         logger.warning(f"⏸️ PAUSING {PAUSE_DURATION_MINUTES} min: {self.last_pause_reason}")
                         self.consecutive_sl_hits = 0
+                        self.sl_timestamps.clear()  # Clear SL timestamps after pause triggered
                     elif self.scratches_in_window >= SCRATCH_PAUSE_COUNT:
                         self.pause_until = time.time() + (PAUSE_DURATION_MINUTES * 60)
                         self.last_pause_reason = f"{self.scratches_in_window} scratches in {PAUSE_WINDOW_MINUTES} min"

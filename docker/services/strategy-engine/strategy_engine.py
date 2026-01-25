@@ -1,26 +1,9 @@
 """
-MFT Trading System - Strategy Engine Service
-=============================================
+MFT Strategy Engine Service
 
-Main service that runs trading strategies and generates trade signals.
+Runs trading strategies, generates signals, and provides REST API for monitoring.
 
-Features:
-- Runs multiple strategies concurrently
-- Subscribes to feature and prediction streams
-- Generates trade setups based on ML predictions
-- Publishes trade signals to Redis
-- REST API for monitoring and control
-- Daily P&L tracking and statistics
-
-Endpoints:
-- GET /health - Health check
-- GET /stats - Daily P&L, trades, win rate
-- GET /strategies - List strategies with enabled status
-- POST /strategy/{name}/enable - Enable strategy
-- POST /strategy/{name}/disable - Disable strategy
-- GET /position - Current position details
-- GET /signals - Recent trade signals
-- GET /signals/history - Full signal history
+Endpoints: /health, /stats, /strategies, /position, /signals
 """
 
 import asyncio
@@ -96,20 +79,8 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-# =============================================================================
-# CONCRETE STRATEGIES
-# =============================================================================
-
 class TrendFollowingStrategy(BaseStrategy):
-    """
-    Trend-following debit spread strategy.
-    
-    Entry: When regime is TRENDING and confidence > 0.65
-    - TRENDING_UP → Bull Call Spread
-    - TRENDING_DOWN → Bear Put Spread
-    
-    Exit: Target hit, stop loss, or time-based
-    """
+    """Trend-following debit spread: Bull Call on TRENDING_UP, Bear Put on TRENDING_DOWN"""
     
     def __init__(self, config: Dict = None):
         super().__init__(config or {})
@@ -565,12 +536,8 @@ class VIXMeanReversionStrategy(BaseStrategy):
         ]
 
 
-# =============================================================================
-# STRATEGY ENGINE SERVICE
-# =============================================================================
-
 class StrategyEngine:
-    """Main strategy engine that manages multiple strategies"""
+    """Main strategy engine that manages multiple strategies and scalping mode"""
     
     def __init__(self):
         self.strategies: Dict[str, BaseStrategy] = {}
@@ -821,6 +788,119 @@ class StrategyEngine:
             import traceback
             traceback.print_exc()
     
+    async def _resubscribe_atm_options_for_index(self, index_name: str, new_atm: int):
+        """
+        Re-subscribe to ATM options when ATM shifts significantly (v3.4 FIX)
+        
+        This CRITICAL fix prevents trading OTM options when market moves.
+        Called when ATM shifts more than 1 strike from subscribed ATM.
+        
+        Args:
+            index_name: NIFTY or BANKNIFTY
+            new_atm: New ATM strike to subscribe to
+        """
+        if not hasattr(self, 'kite_client') or self.kite_client is None:
+            logger.warning(f"Cannot resubscribe {index_name} - Kite client not available")
+            return
+        
+        try:
+            from datetime import datetime
+            
+            # Calculate strike interval and valid strikes
+            strike_interval = 50 if index_name == 'NIFTY' else 100
+            valid_strikes = [
+                new_atm - strike_interval,  # ATM-1
+                new_atm,                     # ATM
+                new_atm + strike_interval,  # ATM+1
+            ]
+            
+            logger.info(f"🔄 ATM RESUBSCRIBE: {index_name} → ATM={new_atm}, strikes={valid_strikes}")
+            
+            # Step 1: Clear stale options from scalping engine
+            if hasattr(self, 'scalping_engine') and self.scalping_engine:
+                removed = self.scalping_engine.clear_stale_options(index_name, valid_strikes)
+                if removed > 0:
+                    logger.info(f"   Cleared {removed} stale options from {index_name} monitor")
+            
+            # Step 2: Get instruments for new strikes
+            instruments = self.kite_client.instruments("NFO")
+            today = datetime.now().date()
+            
+            # Find instruments for this index
+            index_instruments = [
+                i for i in instruments 
+                if i['name'] == index_name 
+                and i['instrument_type'] in ['CE', 'PE']
+                and i['expiry'] >= today
+            ]
+            
+            if not index_instruments:
+                logger.warning(f"No instruments found for {index_name}")
+                return
+            
+            # Get nearest expiry
+            expiries = sorted(set(i['expiry'] for i in index_instruments))
+            current_expiry = expiries[0] if expiries else None
+            
+            if not current_expiry:
+                logger.warning(f"No valid expiry found for {index_name}")
+                return
+            
+            # Step 3: Subscribe to new ATM options
+            tokens_to_subscribe = []
+            for inst in index_instruments:
+                if inst['expiry'] != current_expiry:
+                    continue
+                if inst['strike'] not in valid_strikes:
+                    continue
+                
+                token = inst['instrument_token']
+                strike = int(inst['strike'])
+                opt_type = inst['instrument_type']
+                
+                # Update token map
+                self.option_token_map[str(token)] = {
+                    'index': index_name,
+                    'strike': strike,
+                    'type': opt_type,
+                    'symbol': inst['tradingsymbol']
+                }
+                tokens_to_subscribe.append(token)
+                logger.info(f"   + {inst['tradingsymbol']} (token: {token})")
+            
+            if tokens_to_subscribe:
+                gateway_url = os.getenv('MARKET_DATA_GATEWAY_URL', 'http://market-data-gateway:8001')
+                import requests
+                
+                response = requests.post(
+                    f"{gateway_url}/subscribe",
+                    json={'instruments': tokens_to_subscribe},
+                    timeout=10
+                )
+                if response.status_code == 200:
+                    # Update subscribed ATM
+                    self.subscribed_atm[index_name] = new_atm
+                    logger.info(f"✅ Resubscribed {index_name} to {len(tokens_to_subscribe)} new ATM options")
+                else:
+                    logger.error(f"Resubscribe failed: {response.status_code} - {response.text}")
+            
+            # Step 4: Clean up old tokens from option_token_map
+            old_tokens = []
+            for token_str, info in list(self.option_token_map.items()):
+                if info['index'] == index_name and info['strike'] not in valid_strikes:
+                    old_tokens.append(token_str)
+            
+            for token_str in old_tokens:
+                del self.option_token_map[token_str]
+                logger.debug(f"   Removed old token mapping: {token_str}")
+            
+            logger.info(f"🔄 ATM RESUBSCRIBE COMPLETE: {index_name} now trading ATM={new_atm}")
+                
+        except Exception as e:
+            logger.error(f"Failed to resubscribe {index_name}: {e}")
+            import traceback
+            traceback.print_exc()
+    
     async def _get_option_chain_async(self, instrument: str) -> Dict:
         """Fetch option chain data from Redis"""
         if self.redis_client is None:
@@ -989,10 +1069,27 @@ class StrategyEngine:
                     if new_atm != old_atm:
                         self.current_atm[index_name] = new_atm
                         
-                        # Log if ATM shifted significantly (more than 1 strike from subscribed)
+                        # v3.4 FIX: RESUBSCRIBE if ATM shifted significantly (more than 1 strike)
+                        # This CRITICAL fix prevents trading OTM options when market moves
                         subscribed_atm = self.subscribed_atm.get(index_name, 0)
                         if subscribed_atm > 0 and abs(new_atm - subscribed_atm) > strike_interval:
                             logger.warning(f"⚠️ ATM SHIFT: {index_name} moved from {subscribed_atm} to {new_atm} (Δ={new_atm - subscribed_atm})")
+                            
+                            # Trigger re-subscription (only in scalping mode)
+                            if self.scalping_mode:
+                                # Check cooldown to avoid rapid resubscription
+                                last_resub_key = f'_last_resub_{index_name}'
+                                last_resub = getattr(self, last_resub_key, 0)
+                                now = time.time()
+                                
+                                # Cooldown: 30 seconds between resubscriptions
+                                if now - last_resub > 30:
+                                    setattr(self, last_resub_key, now)
+                                    logger.info(f"🔄 TRIGGERING ATM RESUBSCRIPTION for {index_name}...")
+                                    import asyncio
+                                    asyncio.create_task(self._resubscribe_atm_options_for_index(index_name, new_atm))
+                                else:
+                                    logger.debug(f"Skipping resubscription for {index_name} - cooldown active")
                 
                 # Handle option ticks using our token map
                 elif token in option_token_map:
