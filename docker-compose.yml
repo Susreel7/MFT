@@ -1101,6 +1101,12 @@ services:
       HOST: 0.0.0.0
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       
+      # Telegram Trade Notifications
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TELEGRAM_TRADE_CHAT_ID: ${TELEGRAM_TRADE_CHAT_ID:-}
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
+      
       # Timezone (IST for market hours)
       TZ: Asia/Kolkata
     depends_on:

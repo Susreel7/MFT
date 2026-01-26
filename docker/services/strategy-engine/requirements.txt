@@ -5,3 +5,5 @@ redis==5.0.1
 numpy==1.26.2
 numba==0.58.1
 pyyaml==6.0.1
+requests==2.31.0
+aiohttp==3.9.1

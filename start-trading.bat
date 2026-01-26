@@ -7,6 +7,7 @@ REM
 REM Prerequisites:
 REM   1. Docker Desktop must be running
 REM   2. Update access_token in .env file before market opens
+REM   3. Update credentials.yaml with your Telegram bot token
 REM ============================================================
 
 echo.
@@ -25,23 +26,27 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [1/5] Stopping any existing containers...
+echo [1/6] Stopping any existing containers...
 docker-compose down
 
 echo.
-echo [2/5] Starting infrastructure services (Redis, TimescaleDB)...
+echo [2/6] Building/rebuilding service images (includes latest code changes)...
+docker-compose build strategy-engine market-data-gateway
+
+echo.
+echo [3/6] Starting infrastructure services (Redis, TimescaleDB)...
 docker-compose up -d redis-master timescale-primary
 
 echo.
-echo [3/5] Waiting for databases to be ready (15 seconds)...
+echo [4/6] Waiting for databases to be ready (15 seconds)...
 timeout /t 15 /nobreak >nul
 
 echo.
-echo [4/5] Starting market data gateway...
+echo [5/6] Starting market data gateway...
 docker-compose up -d market-data-gateway
 
 echo.
-echo [5/5] Starting strategy engine...
+echo [6/6] Starting strategy engine (with Telegram notifications)...
 docker-compose up -d strategy-engine
 
 echo.

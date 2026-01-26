@@ -18,12 +18,19 @@ import time
 import logging
 import threading
 import json
+import os
 from typing import Dict, List, Optional, Tuple, Set
 from dataclasses import dataclass, field
 from enum import Enum
 from collections import deque
 from datetime import datetime, timedelta
 import numpy as np
+
+try:
+    import requests
+    REQUESTS_AVAILABLE = True
+except ImportError:
+    REQUESTS_AVAILABLE = False
 
 try:
     from numba import jit, float64, int64
@@ -38,6 +45,544 @@ except ImportError:
     int64 = int
 
 logger = logging.getLogger(__name__)
+
+
+# =============================================================================
+# TELEGRAM TRADE NOTIFIER
+# =============================================================================
+
+class TelegramTradeNotifier:
+    """
+    Real-time Telegram notifications for trade events.
+    
+    Supports:
+    - Trade entry notifications (with setup details)
+    - Trade exit notifications (with P&L and reason)
+    - Daily summary notifications
+    - Risk alerts (kill switch, loss limits)
+    
+    Configuration via environment variables or config file:
+    - TELEGRAM_BOT_TOKEN: Bot token from @BotFather
+    - TELEGRAM_TRADE_CHAT_ID: Chat ID for trade notifications
+    - TELEGRAM_ENABLED: Enable/disable notifications
+    """
+    
+    def __init__(self, 
+                 bot_token: str = None, 
+                 chat_id: str = None, 
+                 enabled: bool = True,
+                 throttle_seconds: int = 0,  # 0 = no throttle for trades
+                 include_charts: bool = False):
+        """
+        Initialize the Telegram Trade Notifier.
+        
+        Args:
+            bot_token: Telegram bot token (or use TELEGRAM_BOT_TOKEN env var)
+            chat_id: Chat ID to send notifications to (or use TELEGRAM_TRADE_CHAT_ID env var)
+            enabled: Enable/disable notifications
+            throttle_seconds: Minimum time between same notification type (0 = no throttle)
+            include_charts: Include chart images in notifications (future feature)
+        """
+        self.bot_token = bot_token or os.getenv('TELEGRAM_BOT_TOKEN', '')
+        self.chat_id = chat_id or os.getenv('TELEGRAM_TRADE_CHAT_ID', os.getenv('TELEGRAM_CHAT_ID', ''))
+        self.enabled = enabled and bool(self.bot_token) and bool(self.chat_id)
+        self.throttle_seconds = throttle_seconds
+        self.include_charts = include_charts
+        
+        # Check if requests is available
+        if not REQUESTS_AVAILABLE:
+            self.enabled = False
+            logger.warning("[TELEGRAM] requests library not available - notifications disabled")
+        
+        self.base_url = f"https://api.telegram.org/bot{self.bot_token}" if self.bot_token else ""
+        
+        # Throttling state
+        self.last_notification_time: Dict[str, float] = {}
+        
+        # Statistics
+        self.notifications_sent = 0
+        self.notifications_failed = 0
+        
+        # Async queue for non-blocking sends
+        self._send_queue: List[Dict] = []
+        self._send_lock = threading.Lock()
+        self._send_thread: Optional[threading.Thread] = None
+        self._running = False
+        
+        if self.enabled:
+            logger.info(f"[TELEGRAM] Trade Notifier initialized - Chat ID: {self.chat_id[:6]}***")
+            self._start_send_thread()
+        else:
+            if not self.bot_token:
+                logger.info("[TELEGRAM] Disabled - No bot token configured")
+            elif not self.chat_id:
+                logger.info("[TELEGRAM] Disabled - No chat ID configured")
+            else:
+                logger.info("[TELEGRAM] Disabled by configuration")
+    
+    def _start_send_thread(self):
+        """Start background thread for sending notifications"""
+        self._running = True
+        self._send_thread = threading.Thread(target=self._send_worker, daemon=True)
+        self._send_thread.start()
+    
+    def _send_worker(self):
+        """Background worker that sends queued notifications"""
+        while self._running:
+            try:
+                message = None
+                with self._send_lock:
+                    if self._send_queue:
+                        message = self._send_queue.pop(0)
+                
+                if message:
+                    self._send_message_sync(message['text'], message.get('parse_mode', 'Markdown'))
+                else:
+                    time.sleep(0.1)  # Small sleep when queue is empty
+                    
+            except Exception as e:
+                logger.error(f"[TELEGRAM] Send worker error: {e}")
+                time.sleep(1)
+    
+    def _queue_message(self, text: str, parse_mode: str = "Markdown"):
+        """Queue a message for async sending"""
+        with self._send_lock:
+            self._send_queue.append({'text': text, 'parse_mode': parse_mode})
+    
+    def _send_message_sync(self, text: str, parse_mode: str = "Markdown") -> bool:
+        """Send message synchronously (called from worker thread)"""
+        if not self.enabled:
+            return False
+        
+        try:
+            url = f"{self.base_url}/sendMessage"
+            payload = {
+                "chat_id": self.chat_id,
+                "text": text,
+                "parse_mode": parse_mode,
+                "disable_web_page_preview": True
+            }
+            
+            response = requests.post(url, json=payload, timeout=10)
+            
+            if response.status_code == 200:
+                self.notifications_sent += 1
+                return True
+            else:
+                self.notifications_failed += 1
+                logger.warning(f"[TELEGRAM] API error {response.status_code}: {response.text[:100]}")
+                return False
+                
+        except Exception as e:
+            self.notifications_failed += 1
+            logger.error(f"[TELEGRAM] Send failed: {e}")
+            return False
+    
+    def _should_throttle(self, notification_type: str) -> bool:
+        """Check if notification should be throttled"""
+        if self.throttle_seconds <= 0:
+            return False
+        
+        now = time.time()
+        last_time = self.last_notification_time.get(notification_type, 0)
+        
+        if now - last_time < self.throttle_seconds:
+            return True
+        
+        self.last_notification_time[notification_type] = now
+        return False
+    
+    # =========================================================================
+    # TRADE ENTRY NOTIFICATION
+    # =========================================================================
+    
+    def notify_trade_entry(self, 
+                           symbol: str,
+                           direction: str,  # "CE" or "PE"
+                           entry_price: float,
+                           quantity: int,
+                           stop_loss: float,
+                           target: float,
+                           pattern: str = "",
+                           regime: str = "",
+                           quality: str = "",
+                           index_price: float = 0.0) -> bool:
+        """
+        Send notification for new trade entry.
+        
+        Args:
+            symbol: Option symbol (e.g., NIFTY26JAN25200CE)
+            direction: CE or PE
+            entry_price: Entry price
+            quantity: Number of units
+            stop_loss: Stop loss price
+            target: Target price
+            pattern: Entry pattern/signal name
+            regime: Market regime
+            quality: Trade quality score
+            index_price: Underlying index price at entry
+        """
+        if not self.enabled:
+            logger.debug(f"[TELEGRAM DISABLED] Entry: {symbol}")
+            return False
+        
+        # Calculate risk/reward
+        sl_points = entry_price - stop_loss
+        target_points = target - entry_price
+        rr_ratio = target_points / sl_points if sl_points > 0 else 0
+        
+        # Direction emoji
+        dir_emoji = "🟢" if direction == "CE" else "🔴"
+        
+        # Build message
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        
+        message = f"""
+{dir_emoji} *NEW TRADE ENTRY*
+
+*Symbol:* `{symbol}`
+*Direction:* {direction}
+*Entry Price:* ₹{entry_price:.2f}
+*Quantity:* {quantity}
+
+📊 *Trade Setup:*
+• Stop Loss: ₹{stop_loss:.2f} (-₹{sl_points:.2f})
+• Target: ₹{target:.2f} (+₹{target_points:.2f})
+• R:R Ratio: {rr_ratio:.1f}x
+"""
+        
+        # Add optional details
+        if pattern:
+            message += f"• Pattern: {pattern}\n"
+        if regime:
+            message += f"• Regime: {regime}\n"
+        if quality:
+            message += f"• Quality: {quality}\n"
+        if index_price > 0:
+            message += f"• Index: {index_price:.1f}\n"
+        
+        message += f"\n⏰ {timestamp}"
+        
+        self._queue_message(message.strip())
+        logger.info(f"[TELEGRAM] Queued entry notification: {symbol}")
+        return True
+    
+    # =========================================================================
+    # TRADE EXIT NOTIFICATION
+    # =========================================================================
+    
+    def notify_trade_exit(self,
+                          symbol: str,
+                          direction: str,
+                          entry_price: float,
+                          exit_price: float,
+                          quantity: int,
+                          gross_pnl: float,
+                          net_pnl: float,
+                          exit_reason: str,
+                          hold_time_seconds: float,
+                          charges: float = 0.0) -> bool:
+        """
+        Send notification for trade exit.
+        
+        Args:
+            symbol: Option symbol
+            direction: CE or PE
+            entry_price: Entry price
+            exit_price: Exit price  
+            quantity: Number of units
+            gross_pnl: Gross P&L
+            net_pnl: Net P&L (after charges)
+            exit_reason: Reason for exit (TARGET, SL, TIME_STOP, etc.)
+            hold_time_seconds: How long position was held
+            charges: Transaction charges
+        """
+        if not self.enabled:
+            logger.debug(f"[TELEGRAM DISABLED] Exit: {symbol} - {exit_reason}")
+            return False
+        
+        # Determine win/loss
+        is_winner = net_pnl > 0
+        result_emoji = "✅" if is_winner else "❌"
+        pnl_emoji = "📈" if is_winner else "📉"
+        
+        # Points gained/lost
+        points = exit_price - entry_price
+        points_str = f"+₹{points:.2f}" if points >= 0 else f"-₹{abs(points):.2f}"
+        
+        # Format hold time
+        if hold_time_seconds < 60:
+            hold_str = f"{hold_time_seconds:.0f}s"
+        else:
+            mins = int(hold_time_seconds // 60)
+            secs = int(hold_time_seconds % 60)
+            hold_str = f"{mins}m {secs}s"
+        
+        # Exit reason emoji mapping
+        reason_emoji = {
+            "TARGET": "🎯",
+            "TARGET_1": "🎯",
+            "TARGET_2": "🎯🎯",
+            "STOP_LOSS": "🛑",
+            "TIME_STOP": "⏰",
+            "FAST_SCRATCH": "⚡",
+            "EARLY_IMPULSE_FAIL": "⚡",
+            "HOLD_VALIDATION_FAIL": "⚠️",
+            "MOMENTUM_FAILURE": "📉",
+            "MANUAL": "👤"
+        }.get(exit_reason, "📤")
+        
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        
+        message = f"""
+{result_emoji} *TRADE EXIT* {reason_emoji}
+
+*Symbol:* `{symbol}`
+*Reason:* {exit_reason}
+
+💰 *Result:*
+• Entry: ₹{entry_price:.2f}
+• Exit: ₹{exit_price:.2f}
+• Points: {points_str}
+• Gross P&L: ₹{gross_pnl:,.0f}
+• Charges: ₹{charges:.0f}
+• *Net P&L: ₹{net_pnl:,.0f}*
+
+⏱ Hold Time: {hold_str}
+⏰ {timestamp}
+"""
+        
+        self._queue_message(message.strip())
+        logger.info(f"[TELEGRAM] Queued exit notification: {symbol} - ₹{net_pnl:.0f}")
+        return True
+    
+    # =========================================================================
+    # DAILY SUMMARY NOTIFICATION
+    # =========================================================================
+    
+    def notify_daily_summary(self,
+                             total_trades: int,
+                             winning_trades: int,
+                             losing_trades: int,
+                             gross_pnl: float,
+                             net_pnl: float,
+                             total_charges: float,
+                             best_trade_pnl: float = 0.0,
+                             worst_trade_pnl: float = 0.0,
+                             avg_hold_time: float = 0.0) -> bool:
+        """
+        Send daily trading summary notification.
+        
+        Args:
+            total_trades: Total number of trades
+            winning_trades: Number of winning trades
+            losing_trades: Number of losing trades
+            gross_pnl: Total gross P&L
+            net_pnl: Total net P&L
+            total_charges: Total transaction charges
+            best_trade_pnl: Best single trade P&L
+            worst_trade_pnl: Worst single trade P&L
+            avg_hold_time: Average hold time in seconds
+        """
+        if not self.enabled:
+            return False
+        
+        win_rate = (winning_trades / total_trades * 100) if total_trades > 0 else 0
+        day_emoji = "📈" if net_pnl >= 0 else "📉"
+        result = "PROFIT" if net_pnl >= 0 else "LOSS"
+        
+        # Format avg hold time
+        if avg_hold_time < 60:
+            hold_str = f"{avg_hold_time:.0f}s"
+        else:
+            mins = int(avg_hold_time // 60)
+            secs = int(avg_hold_time % 60)
+            hold_str = f"{mins}m {secs}s"
+        
+        date_str = datetime.now().strftime("%d %b %Y")
+        
+        message = f"""
+{day_emoji} *DAILY TRADING SUMMARY*
+📅 {date_str}
+
+📊 *Performance:*
+• Total Trades: {total_trades}
+• Winners: {winning_trades} ✅
+• Losers: {losing_trades} ❌
+• Win Rate: {win_rate:.1f}%
+
+💰 *P&L Summary:*
+• Gross P&L: ₹{gross_pnl:,.0f}
+• Charges: ₹{total_charges:,.0f}
+• *Net {result}: ₹{abs(net_pnl):,.0f}*
+
+📈 Best Trade: ₹{best_trade_pnl:,.0f}
+📉 Worst Trade: ₹{worst_trade_pnl:,.0f}
+⏱ Avg Hold: {hold_str}
+
+🤖 MFT Scalping Engine v3.4
+"""
+        
+        self._queue_message(message.strip())
+        logger.info(f"[TELEGRAM] Queued daily summary: {total_trades} trades, ₹{net_pnl:.0f}")
+        return True
+    
+    # =========================================================================
+    # RISK ALERT NOTIFICATION  
+    # =========================================================================
+    
+    def notify_risk_alert(self,
+                          alert_type: str,
+                          message_text: str,
+                          severity: str = "HIGH") -> bool:
+        """
+        Send risk alert notification.
+        
+        Args:
+            alert_type: Type of alert (DAILY_LOSS, KILL_SWITCH, POSITION_LIMIT, etc.)
+            message_text: Alert message
+            severity: Alert severity (LOW, MEDIUM, HIGH, CRITICAL)
+        """
+        if not self.enabled:
+            logger.info(f"[TELEGRAM DISABLED] Risk Alert: {alert_type}")
+            return False
+        
+        if self._should_throttle(f"risk_{alert_type}"):
+            return False
+        
+        severity_emoji = {
+            "LOW": "ℹ️",
+            "MEDIUM": "⚠️",
+            "HIGH": "🚨",
+            "CRITICAL": "🔴🔴🔴"
+        }.get(severity, "⚠️")
+        
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        
+        message = f"""
+{severity_emoji} *RISK ALERT*
+
+*Type:* {alert_type}
+*Severity:* {severity}
+
+{message_text}
+
+⏰ {timestamp}
+"""
+        
+        self._queue_message(message.strip())
+        logger.info(f"[TELEGRAM] Queued risk alert: {alert_type}")
+        return True
+    
+    # =========================================================================
+    # SESSION NOTIFICATIONS
+    # =========================================================================
+    
+    def notify_session_start(self, 
+                             mode: str = "PAPER",
+                             capital: float = 0.0,
+                             strategies: List[str] = None) -> bool:
+        """Send notification when trading session starts"""
+        if not self.enabled:
+            return False
+        
+        strategies = strategies or ["Scalping"]
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        date_str = datetime.now().strftime("%d %b %Y")
+        
+        message = f"""
+🚀 *TRADING SESSION STARTED*
+📅 {date_str}
+
+*Mode:* {mode}
+*Capital:* ₹{capital:,.0f}
+*Strategies:* {', '.join(strategies)}
+
+⏰ Started at {timestamp}
+🤖 MFT Scalping Engine v3.4
+"""
+        
+        self._queue_message(message.strip())
+        return True
+    
+    def notify_session_end(self,
+                           mode: str = "PAPER",
+                           trades: int = 0,
+                           net_pnl: float = 0.0) -> bool:
+        """Send notification when trading session ends"""
+        if not self.enabled:
+            return False
+        
+        result_emoji = "📈" if net_pnl >= 0 else "📉"
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        
+        message = f"""
+🏁 *TRADING SESSION ENDED*
+
+*Mode:* {mode}
+*Total Trades:* {trades}
+*Net P&L:* {result_emoji} ₹{net_pnl:,.0f}
+
+⏰ Ended at {timestamp}
+"""
+        
+        self._queue_message(message.strip())
+        return True
+    
+    # =========================================================================
+    # UTILITY METHODS
+    # =========================================================================
+    
+    def test_connection(self) -> bool:
+        """Test Telegram connection by sending a test message"""
+        if not self.enabled:
+            logger.warning("[TELEGRAM] Cannot test - notifications disabled")
+            return False
+        
+        try:
+            url = f"{self.base_url}/getMe"
+            response = requests.get(url, timeout=10)
+            
+            if response.status_code == 200:
+                bot_info = response.json().get('result', {})
+                logger.info(f"[TELEGRAM] Connection OK - Bot: @{bot_info.get('username', 'unknown')}")
+                return True
+            else:
+                logger.error(f"[TELEGRAM] Connection failed: {response.status_code}")
+                return False
+                
+        except Exception as e:
+            logger.error(f"[TELEGRAM] Connection test failed: {e}")
+            return False
+    
+    def get_stats(self) -> Dict:
+        """Get notification statistics"""
+        return {
+            'enabled': self.enabled,
+            'notifications_sent': self.notifications_sent,
+            'notifications_failed': self.notifications_failed,
+            'queue_size': len(self._send_queue),
+            'success_rate': (self.notifications_sent / (self.notifications_sent + self.notifications_failed) * 100) 
+                           if (self.notifications_sent + self.notifications_failed) > 0 else 0
+        }
+    
+    def shutdown(self):
+        """Gracefully shutdown the notifier"""
+        self._running = False
+        if self._send_thread and self._send_thread.is_alive():
+            self._send_thread.join(timeout=5)
+        logger.info(f"[TELEGRAM] Shutdown complete. Sent: {self.notifications_sent}, Failed: {self.notifications_failed}")
+
+
+# Global notifier instance (initialized lazily)
+_telegram_notifier: Optional[TelegramTradeNotifier] = None
+
+def get_telegram_notifier() -> TelegramTradeNotifier:
+    """Get or create the global Telegram notifier instance"""
+    global _telegram_notifier
+    if _telegram_notifier is None:
+        _telegram_notifier = TelegramTradeNotifier()
+    return _telegram_notifier
 
 
 # Market Regime Classification
@@ -3033,6 +3578,19 @@ class ScalpingEngine:
         # Performance tracking
         self.cycle_times: deque = deque(maxlen=100)
         
+        # =================================================================
+        # TELEGRAM TRADE NOTIFICATIONS
+        # =================================================================
+        self.telegram = get_telegram_notifier()
+        
+        # Send session start notification
+        mode = 'PAPER' if paper_trading else 'LIVE'
+        self.telegram.notify_session_start(
+            mode=mode,
+            capital=account_capital,
+            strategies=['Scalping v3.4']
+        )
+        
         logger.info("=" * 60)
         logger.info("HIGH-PERFORMANCE OPTIONS SCALPING ENGINE")
         logger.info("=" * 60)
@@ -3044,6 +3602,7 @@ class ScalpingEngine:
         logger.info(f"DYNAMIC SL: ATR x {DEFAULT_SL_ATR_MULT} (min {MIN_SL_POINTS}, max {MAX_SL_POINTS})")
         logger.info(f"Max Positions: {MAX_POSITIONS} | Max Daily Loss: ₹{MAX_DAILY_LOSS}")
         logger.info(f"Indices: {list(INDICES.keys())}")
+        logger.info(f"Telegram Notifications: {'ENABLED' if self.telegram.enabled else 'DISABLED'}")
         logger.info("=" * 60)
     
     def update_index(self, index_name: str, price: float, volume: int = 1) -> None:
@@ -3445,6 +4004,22 @@ class ScalpingEngine:
                 f"Mom: {consecutive_up}↑"
             )
             
+            # =================================================================
+            # TELEGRAM NOTIFICATION: Trade Entry
+            # =================================================================
+            self.telegram.notify_trade_entry(
+                symbol=symbol,
+                direction=option_type,
+                entry_price=order.filled_price,
+                quantity=quantity,
+                stop_loss=actual_sl,
+                target=actual_target,
+                pattern=pattern.value,
+                regime=stable_regime.value if stable_regime else "",
+                quality=str(indicators.get('quality', '')),
+                index_price=monitor.spot_price
+            )
+            
             return position
         
         return None
@@ -3788,6 +4363,23 @@ class ScalpingEngine:
                 self.diagnostics['global']['strategy_health_score'] = self.health_governor.health_score
                 
                 # =============================================================
+                # TELEGRAM NOTIFICATION: Trade Exit
+                # =============================================================
+                hold_time = position.exit_time - position.entry_time if position.exit_time else 0
+                self.telegram.notify_trade_exit(
+                    symbol=position.symbol,
+                    direction=direction,
+                    entry_price=position.entry_price,
+                    exit_price=position.exit_price,
+                    quantity=position.quantity,
+                    gross_pnl=position.realized_pnl,
+                    net_pnl=position.net_pnl,
+                    exit_reason=reason,
+                    hold_time_seconds=hold_time,
+                    charges=position.charges
+                )
+                
+                # =============================================================
                 # 6. SAVE COMPLETE TRADE DATA FOR DIAGNOSTICS
                 # =============================================================
                 self._save_trade_with_diagnostics(position, exit_snapshot, slippage)
@@ -3985,6 +4577,83 @@ class ScalpingEngine:
         """Get recent trade history"""
         history = self.oms.closed_positions[-limit:]
         return [p.to_dict() for p in reversed(history)]
+    
+    # =================================================================
+    # TELEGRAM DAILY SUMMARY
+    # =================================================================
+    
+    def send_daily_summary(self) -> bool:
+        """
+        Send daily trading summary via Telegram.
+        Call this at end of day (e.g., after 3:30 PM market close).
+        
+        Returns:
+            True if notification sent successfully
+        """
+        analytics = self.oms.get_analytics()
+        closed = self.oms.closed_positions
+        
+        if not closed:
+            logger.info("No trades to summarize")
+            return False
+        
+        # Calculate summary stats
+        total_trades = analytics['total_trades']
+        winning_trades = analytics['winning_trades']
+        losing_trades = analytics['losing_trades']
+        
+        # Calculate P&L
+        gross_pnl = sum(p.realized_pnl for p in closed)
+        net_pnl = sum(p.net_pnl for p in closed)
+        total_charges = sum(p.charges for p in closed)
+        
+        # Best and worst trades
+        best_trade_pnl = max((p.net_pnl for p in closed), default=0)
+        worst_trade_pnl = min((p.net_pnl for p in closed), default=0)
+        
+        # Average hold time
+        hold_times = [
+            (p.exit_time - p.entry_time) 
+            for p in closed 
+            if p.exit_time and p.entry_time
+        ]
+        avg_hold_time = sum(hold_times) / len(hold_times) if hold_times else 0
+        
+        # Send the summary
+        return self.telegram.notify_daily_summary(
+            total_trades=total_trades,
+            winning_trades=winning_trades,
+            losing_trades=losing_trades,
+            gross_pnl=gross_pnl,
+            net_pnl=net_pnl,
+            total_charges=total_charges,
+            best_trade_pnl=best_trade_pnl,
+            worst_trade_pnl=worst_trade_pnl,
+            avg_hold_time=avg_hold_time
+        )
+    
+    def send_session_end_notification(self) -> bool:
+        """Send session end notification with summary"""
+        analytics = self.oms.get_analytics()
+        mode = 'PAPER' if self.oms.paper_trading else 'LIVE'
+        
+        return self.telegram.notify_session_end(
+            mode=mode,
+            trades=analytics['total_trades'],
+            net_pnl=analytics['total_pnl']
+        )
+    
+    def send_risk_alert(self, alert_type: str, message: str, severity: str = "HIGH") -> bool:
+        """Send a risk alert notification"""
+        return self.telegram.notify_risk_alert(
+            alert_type=alert_type,
+            message_text=message,
+            severity=severity
+        )
+    
+    def get_telegram_stats(self) -> Dict:
+        """Get Telegram notification statistics"""
+        return self.telegram.get_stats()
     
     # =================================================================
     # POST-TRADE DIAGNOSTICS (CHATGPT ENHANCEMENT)
