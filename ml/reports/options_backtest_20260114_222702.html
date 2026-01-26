@@ -1,0 +1,2425 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MFT Options Backtest Report - 20260114_222702</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0f23 0%, #1a1a3e 100%);
+            color: #e0e0e0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1600px; margin: 0 auto; }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            background: linear-gradient(90deg, #00ff88, #00d4ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        h2 {
+            color: #00d4ff;
+            margin: 30px 0 15px;
+            border-bottom: 2px solid #00d4ff;
+            padding-bottom: 10px;
+        }
+        .summary-box {
+            background: rgba(0,212,255,0.1);
+            border: 1px solid #00d4ff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        .metric-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .metric-card h3 { font-size: 0.85em; color: #888; margin-bottom: 8px; }
+        .metric-card .value { font-size: 1.6em; font-weight: bold; }
+        .profit { color: #00ff88; }
+        .loss { color: #ff4466; }
+        .chart-container {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 0.9em;
+        }
+        th, td {
+            padding: 10px 8px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        th {
+            background: rgba(0,212,255,0.2);
+            color: #00d4ff;
+            position: sticky;
+            top: 0;
+        }
+        tr:hover { background: rgba(255,255,255,0.05); }
+        .entry-reason { max-width: 300px; font-size: 0.85em; }
+        .table-container {
+            max-height: 600px;
+            overflow-y: auto;
+            border-radius: 10px;
+        }
+        .legend-box {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin: 10px 0;
+            flex-wrap: wrap;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9em;
+        }
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>MFT NIFTY Options Backtest Report</h1>
+        
+        <div class="summary-box">
+            <p><strong>Run ID:</strong> 20260114_222702</p>
+            <p><strong>Initial Capital:</strong> Rs.200,000 | 
+               <strong>Total Trades:</strong> 101 |
+               <strong>Final Capital:</strong> Rs.266,101</p>
+            <p>Generated: 2026-01-14 22:27:20</p>
+        </div>
+        
+        <div class="legend-box">
+            <div class="legend-item">
+                <div class="legend-color" style="background:#00ff88;"></div>
+                <span>CE Bought</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background:#ff6b6b;"></div>
+                <span>CE Sold</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background:#4ecdc4;"></div>
+                <span>PE Bought</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background:#ffd93d;"></div>
+                <span>PE Sold</span>
+            </div>
+        </div>
+        
+        <h2>Performance Summary</h2>
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <h3>Total Return</h3>
+                <div class="value profit">
+                    Rs.66,101.14
+                </div>
+            </div>
+            <div class="metric-card">
+                <h3>Return %</h3>
+                <div class="value profit">
+                    33.05%
+                </div>
+            </div>
+            <div class="metric-card">
+                <h3>Win Rate</h3>
+                <div class="value">64.4%</div>
+            </div>
+            <div class="metric-card">
+                <h3>Total Trades</h3>
+                <div class="value">101</div>
+            </div>
+            <div class="metric-card">
+                <h3>Profit Factor</h3>
+                <div class="value">1.54</div>
+            </div>
+            <div class="metric-card">
+                <h3>Max Drawdown</h3>
+                <div class="value loss">25.66%</div>
+            </div>
+            <div class="metric-card">
+                <h3>Sharpe Ratio</h3>
+                <div class="value">3.40</div>
+            </div>
+            <div class="metric-card">
+                <h3>Total Costs</h3>
+                <div class="value">Rs.28,882.11</div>
+            </div>
+            <div class="metric-card">
+                <h3>Avg Win</h3>
+                <div class="value profit">Rs.2,895.72</div>
+            </div>
+            <div class="metric-card">
+                <h3>Avg Loss</h3>
+                <div class="value loss">Rs.-3,392.23</div>
+            </div>
+        </div>
+        
+        <h2>Equity Curve</h2>
+        <div class="chart-container">
+            <canvas id="equityChart" height="80"></canvas>
+        </div>
+        
+        <h2>Strategy Performance</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Strategy</th>
+                    <th>Trades</th>
+                    <th>Wins</th>
+                    <th>Losses</th>
+                    <th>Win Rate</th>
+                    <th>Total P&L</th>
+                    <th>Avg P&L</th>
+                    <th>Total Costs</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+            <tr>
+                <td>momentum_breakout</td>
+                <td>59</td>
+                <td>56</td>
+                <td>3</td>
+                <td>94.9%</td>
+                <td class="profit">Rs.158845.98</td>
+                <td>Rs.2692.30</td>
+                <td>Rs.12429.55</td>
+            </tr>
+            
+            <tr>
+                <td>range_premium</td>
+                <td>42</td>
+                <td>9</td>
+                <td>33</td>
+                <td>21.4%</td>
+                <td class="loss">Rs.-92744.84</td>
+                <td>Rs.-2208.21</td>
+                <td>Rs.16452.55</td>
+            </tr>
+            
+            </tbody>
+        </table>
+        
+        <h2>All Trades (101)</h2>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Strategy</th>
+                        <th>Structure</th>
+                        <th>Direction</th>
+                        <th>Entry Reason</th>
+                        <th>Entry Time</th>
+                        <th>Exit Time</th>
+                        <th>Exit Reason</th>
+                        <th>Spot Entry</th>
+                        <th>Spot Exit</th>
+                        <th>CE+</th>
+                        <th>CE-</th>
+                        <th>PE+</th>
+                        <th>PE-</th>
+                        <th>Legs</th>
+                        <th>Gross P&L</th>
+                        <th>Costs</th>
+                        <th>Net P&L</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    
+            <tr class="loss">
+                <td>0</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0011, RSI=74.4, VIX=12.0</td>
+                <td>2025-10-29 09:55</td>
+                <td>2025-10-30 09:00</td>
+                <td>STOP_LOSS</td>
+                <td>26068.30</td>
+                <td>25877.15</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26050, SELL 1L CE26100</td>
+                <td class="loss">Rs.-4996.77</td>
+                <td>Rs.209.81</td>
+                <td class="loss">Rs.-5206.58</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>1</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0016, RSI=21.6, VIX=12.1</td>
+                <td>2025-10-30 09:30</td>
+                <td>2025-10-30 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>25863.55</td>
+                <td>25866.05</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25850, SELL 1L PE25800</td>
+                <td class="profit">Rs.3382.64</td>
+                <td>Rs.211.69</td>
+                <td class="profit">Rs.3170.95</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>2</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0009, range=0.0006, VIX=12.0</td>
+                <td>2025-10-30 09:45</td>
+                <td>2025-10-30 09:50</td>
+                <td>STOP_LOSS</td>
+                <td>25885.35</td>
+                <td>25883.60</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26000, BUY 1L CE26050, SELL 1L PE25800, BUY 1L PE25750</td>
+                <td class="loss">Rs.-2899.16</td>
+                <td>Rs.391.99</td>
+                <td class="loss">Rs.-3291.15</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>3</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0008, range=0.0004, VIX=12.0</td>
+                <td>2025-10-30 09:50</td>
+                <td>2025-10-30 09:55</td>
+                <td>STOP_LOSS</td>
+                <td>25883.60</td>
+                <td>25891.20</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26000, BUY 1L CE26050, SELL 1L PE25800, BUY 1L PE25750</td>
+                <td class="loss">Rs.-2906.21</td>
+                <td>Rs.392.03</td>
+                <td class="loss">Rs.-3298.24</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>4</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0019, RSI=19.9, VIX=12.2</td>
+                <td>2025-10-31 09:30</td>
+                <td>2025-10-31 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>25724.45</td>
+                <td>25718.55</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25700, SELL 1L PE25650</td>
+                <td class="profit">Rs.3386.68</td>
+                <td>Rs.211.72</td>
+                <td class="profit">Rs.3174.96</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>5</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0019, RSI=18.8, VIX=12.2</td>
+                <td>2025-10-31 09:35</td>
+                <td>2025-10-31 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>25718.55</td>
+                <td>25715.75</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25700, SELL 1L PE25650</td>
+                <td class="profit">Rs.3385.90</td>
+                <td>Rs.211.71</td>
+                <td class="profit">Rs.3174.18</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>6</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0010, RSI=18.1, VIX=12.2</td>
+                <td>2025-10-31 09:40</td>
+                <td>2025-10-31 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>25715.75</td>
+                <td>25713.35</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25700, SELL 1L PE25650</td>
+                <td class="profit">Rs.3374.42</td>
+                <td>Rs.211.64</td>
+                <td class="profit">Rs.3162.78</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>7</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0016, RSI=17.1, VIX=12.1</td>
+                <td>2025-10-31 09:45</td>
+                <td>2025-10-31 09:50</td>
+                <td>TARGET_HIT</td>
+                <td>25713.35</td>
+                <td>25728.35</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25700, SELL 1L PE25650</td>
+                <td class="profit">Rs.3363.00</td>
+                <td>Rs.211.56</td>
+                <td class="profit">Rs.3151.44</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>8</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0002, range=0.0007, VIX=12.1</td>
+                <td>2025-10-31 09:50</td>
+                <td>2025-10-31 09:55</td>
+                <td>STOP_LOSS</td>
+                <td>25728.35</td>
+                <td>25732.55</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25850, BUY 1L CE25900, SELL 1L PE25650, BUY 1L PE25600</td>
+                <td class="loss">Rs.-2905.59</td>
+                <td>Rs.392.02</td>
+                <td class="loss">Rs.-3297.61</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>9</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0007, range=0.0005, VIX=12.7</td>
+                <td>2025-11-03 09:25</td>
+                <td>2025-11-03 09:30</td>
+                <td>STOP_LOSS</td>
+                <td>25759.00</td>
+                <td>25752.65</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25850, BUY 1L CE25900, SELL 1L PE25650, BUY 1L PE25600</td>
+                <td class="loss">Rs.-3050.90</td>
+                <td>Rs.392.75</td>
+                <td class="loss">Rs.-3443.64</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>10</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0009, range=0.0005, VIX=12.7</td>
+                <td>2025-11-03 09:30</td>
+                <td>2025-11-03 09:35</td>
+                <td>STOP_LOSS</td>
+                <td>25752.65</td>
+                <td>25764.90</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25850, BUY 1L CE25900, SELL 1L PE25650, BUY 1L PE25600</td>
+                <td class="loss">Rs.-3047.74</td>
+                <td>Rs.392.73</td>
+                <td class="loss">Rs.-3440.47</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>11</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0007, range=0.0007, VIX=12.7</td>
+                <td>2025-11-03 09:35</td>
+                <td>2025-11-03 09:40</td>
+                <td>STOP_LOSS</td>
+                <td>25764.90</td>
+                <td>25765.95</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25850, BUY 1L CE25900, SELL 1L PE25650, BUY 1L PE25600</td>
+                <td class="loss">Rs.-3049.19</td>
+                <td>Rs.392.74</td>
+                <td class="loss">Rs.-3441.93</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>12</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0006, range=0.0007, VIX=12.7</td>
+                <td>2025-11-04 09:45</td>
+                <td>2025-11-04 09:50</td>
+                <td>STOP_LOSS</td>
+                <td>25593.05</td>
+                <td>25594.10</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25700, BUY 1L CE25750, SELL 1L PE25500, BUY 1L PE25450</td>
+                <td class="loss">Rs.-3028.85</td>
+                <td>Rs.392.64</td>
+                <td class="loss">Rs.-3421.49</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>13</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0001, range=0.0004, VIX=12.7</td>
+                <td>2025-11-04 09:50</td>
+                <td>2025-11-04 09:55</td>
+                <td>STOP_LOSS</td>
+                <td>25594.10</td>
+                <td>25586.25</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25700, BUY 1L CE25750, SELL 1L PE25500, BUY 1L PE25450</td>
+                <td class="loss">Rs.-3028.98</td>
+                <td>Rs.392.64</td>
+                <td class="loss">Rs.-3421.61</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>14</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0004, range=0.0009, VIX=12.7</td>
+                <td>2025-11-04 09:55</td>
+                <td>2025-11-06 09:00</td>
+                <td>TARGET_HIT</td>
+                <td>25586.25</td>
+                <td>25553.85</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25700, BUY 1L CE25750, SELL 1L PE25500, BUY 1L PE25450</td>
+                <td class="profit">Rs.2553.80</td>
+                <td>Rs.389.47</td>
+                <td class="profit">Rs.2164.33</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>15</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0005, range=0.0011, VIX=12.4</td>
+                <td>2025-11-06 09:25</td>
+                <td>2025-11-06 09:30</td>
+                <td>STOP_LOSS</td>
+                <td>25555.55</td>
+                <td>25515.10</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25650, BUY 1L CE25700, SELL 1L PE25450, BUY 1L PE25400</td>
+                <td class="loss">Rs.-2957.63</td>
+                <td>Rs.392.28</td>
+                <td class="loss">Rs.-3349.91</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>16</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0011, RSI=26.6, VIX=12.5</td>
+                <td>2025-11-06 09:30</td>
+                <td>2025-11-06 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>25515.10</td>
+                <td>25511.35</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25500, SELL 1L PE25450</td>
+                <td class="profit">Rs.3439.03</td>
+                <td>Rs.212.07</td>
+                <td class="profit">Rs.3226.95</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>17</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0018, RSI=19.3, VIX=12.4</td>
+                <td>2025-11-06 09:40</td>
+                <td>2025-11-06 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>25500.60</td>
+                <td>25514.70</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25500, SELL 1L PE25450</td>
+                <td class="profit">Rs.3423.30</td>
+                <td>Rs.211.97</td>
+                <td class="profit">Rs.3211.34</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>18</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0016, RSI=25.8, VIX=12.4</td>
+                <td>2025-11-06 09:45</td>
+                <td>2025-11-06 09:50</td>
+                <td>TARGET_HIT</td>
+                <td>25514.70</td>
+                <td>25507.65</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25500, SELL 1L PE25450</td>
+                <td class="profit">Rs.3414.17</td>
+                <td>Rs.211.91</td>
+                <td class="profit">Rs.3202.27</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>19</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0003, range=0.0007, VIX=12.4</td>
+                <td>2025-11-06 09:50</td>
+                <td>2025-11-06 09:55</td>
+                <td>STOP_LOSS</td>
+                <td>25507.65</td>
+                <td>25519.95</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25600, BUY 1L CE25650, SELL 1L PE25400, BUY 1L PE25350</td>
+                <td class="loss">Rs.-2947.32</td>
+                <td>Rs.392.23</td>
+                <td class="loss">Rs.-3339.56</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>20</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0010, range=0.0008, VIX=12.5</td>
+                <td>2025-11-07 09:25</td>
+                <td>2025-11-07 09:30</td>
+                <td>STOP_LOSS</td>
+                <td>25490.10</td>
+                <td>25481.65</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25600, BUY 1L CE25650, SELL 1L PE25400, BUY 1L PE25350</td>
+                <td class="loss">Rs.-2983.36</td>
+                <td>Rs.392.41</td>
+                <td class="loss">Rs.-3375.77</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>21</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0012, RSI=25.9, VIX=12.6</td>
+                <td>2025-11-07 09:30</td>
+                <td>2025-11-07 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>25481.65</td>
+                <td>25482.15</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25500, SELL 1L PE25450</td>
+                <td class="profit">Rs.3467.54</td>
+                <td>Rs.212.27</td>
+                <td class="profit">Rs.3255.28</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>22</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0009, range=0.0005, VIX=12.6</td>
+                <td>2025-11-07 09:35</td>
+                <td>2025-11-07 09:40</td>
+                <td>STOP_LOSS</td>
+                <td>25482.15</td>
+                <td>25486.60</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25600, BUY 1L CE25650, SELL 1L PE25400, BUY 1L PE25350</td>
+                <td class="loss">Rs.-2987.19</td>
+                <td>Rs.392.43</td>
+                <td class="loss">Rs.-3379.62</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>23</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0004, range=0.0004, VIX=12.6</td>
+                <td>2025-11-07 09:40</td>
+                <td>2025-11-07 09:45</td>
+                <td>STOP_LOSS</td>
+                <td>25486.60</td>
+                <td>25500.60</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25600, BUY 1L CE25650, SELL 1L PE25400, BUY 1L PE25350</td>
+                <td class="loss">Rs.-2990.09</td>
+                <td>Rs.392.44</td>
+                <td class="loss">Rs.-3382.53</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>24</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0004, range=0.0011, VIX=12.6</td>
+                <td>2025-11-07 09:45</td>
+                <td>2025-11-07 09:50</td>
+                <td>STOP_LOSS</td>
+                <td>25500.60</td>
+                <td>25499.70</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25600, BUY 1L CE25650, SELL 1L PE25400, BUY 1L PE25350</td>
+                <td class="loss">Rs.-2998.87</td>
+                <td>Rs.392.49</td>
+                <td class="loss">Rs.-3391.36</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>25</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0015, range=0.0005, VIX=12.3</td>
+                <td>2025-11-10 09:45</td>
+                <td>2025-11-10 09:50</td>
+                <td>STOP_LOSS</td>
+                <td>25568.20</td>
+                <td>25571.30</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25650, BUY 1L CE25700, SELL 1L PE25450, BUY 1L PE25400</td>
+                <td class="loss">Rs.-2928.07</td>
+                <td>Rs.392.14</td>
+                <td class="loss">Rs.-3320.21</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>26</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0007, range=0.0004, VIX=12.3</td>
+                <td>2025-11-10 09:50</td>
+                <td>2025-11-10 09:55</td>
+                <td>STOP_LOSS</td>
+                <td>25571.30</td>
+                <td>25574.25</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25650, BUY 1L CE25700, SELL 1L PE25450, BUY 1L PE25400</td>
+                <td class="loss">Rs.-2940.36</td>
+                <td>Rs.392.20</td>
+                <td class="loss">Rs.-3332.56</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>27</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0001, range=0.0005, VIX=12.3</td>
+                <td>2025-11-10 09:55</td>
+                <td>2025-11-11 09:00</td>
+                <td>TARGET_HIT</td>
+                <td>25574.25</td>
+                <td>25696.70</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25650, BUY 1L CE25700, SELL 1L PE25450, BUY 1L PE25400</td>
+                <td class="profit">Rs.2184.52</td>
+                <td>Rs.389.47</td>
+                <td class="profit">Rs.1795.05</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>28</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0012, RSI=66.7, VIX=12.5</td>
+                <td>2025-11-11 09:30</td>
+                <td>2025-11-11 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>25693.85</td>
+                <td>25681.35</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE25700, SELL 1L CE25750</td>
+                <td class="profit">Rs.3457.57</td>
+                <td>Rs.212.20</td>
+                <td class="profit">Rs.3245.37</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>29</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0009, range=0.0005, VIX=12.5</td>
+                <td>2025-11-11 09:45</td>
+                <td>2025-11-11 09:50</td>
+                <td>STOP_LOSS</td>
+                <td>25700.85</td>
+                <td>25704.15</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25800, BUY 1L CE25850, SELL 1L PE25600, BUY 1L PE25550</td>
+                <td class="loss">Rs.-2998.43</td>
+                <td>Rs.392.49</td>
+                <td class="loss">Rs.-3390.92</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>30</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0004, range=0.0005, VIX=12.5</td>
+                <td>2025-11-11 09:50</td>
+                <td>2025-11-11 09:55</td>
+                <td>STOP_LOSS</td>
+                <td>25704.15</td>
+                <td>25705.55</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25800, BUY 1L CE25850, SELL 1L PE25600, BUY 1L PE25550</td>
+                <td class="loss">Rs.-2994.02</td>
+                <td>Rs.392.46</td>
+                <td class="loss">Rs.-3386.48</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>31</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0009, range=0.0005, VIX=12.5</td>
+                <td>2025-11-11 09:55</td>
+                <td>2025-11-12 09:00</td>
+                <td>TARGET_HIT</td>
+                <td>25705.55</td>
+                <td>25894.15</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25800, BUY 1L CE25850, SELL 1L PE25600, BUY 1L PE25550</td>
+                <td class="profit">Rs.2226.03</td>
+                <td>Rs.389.69</td>
+                <td class="profit">Rs.1836.34</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>32</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0009, range=0.0006, VIX=12.1</td>
+                <td>2025-11-12 09:45</td>
+                <td>2025-11-12 09:50</td>
+                <td>STOP_LOSS</td>
+                <td>25870.15</td>
+                <td>25858.40</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25950, BUY 1L CE26000, SELL 1L PE25750, BUY 1L PE25700</td>
+                <td class="loss">Rs.-2926.43</td>
+                <td>Rs.392.13</td>
+                <td class="loss">Rs.-3318.56</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>33</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0011, range=0.0006, VIX=12.1</td>
+                <td>2025-11-12 09:50</td>
+                <td>2025-11-12 09:55</td>
+                <td>STOP_LOSS</td>
+                <td>25858.40</td>
+                <td>25874.00</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25950, BUY 1L CE26000, SELL 1L PE25750, BUY 1L PE25700</td>
+                <td class="loss">Rs.-2920.28</td>
+                <td>Rs.392.10</td>
+                <td class="loss">Rs.-3312.37</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>34</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0008, range=0.0009, VIX=12.2</td>
+                <td>2025-11-12 09:55</td>
+                <td>2025-11-13 09:00</td>
+                <td>TARGET_HIT</td>
+                <td>25874.00</td>
+                <td>25915.55</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25950, BUY 1L CE26000, SELL 1L PE25750, BUY 1L PE25700</td>
+                <td class="profit">Rs.2185.01</td>
+                <td>Rs.389.47</td>
+                <td class="profit">Rs.1795.54</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>35</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0013, range=0.0009, VIX=12.2</td>
+                <td>2025-11-13 09:25</td>
+                <td>2025-11-13 09:30</td>
+                <td>STOP_LOSS</td>
+                <td>25878.70</td>
+                <td>25888.65</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26000, BUY 1L CE26050, SELL 1L PE25800, BUY 1L PE25750</td>
+                <td class="loss">Rs.-2956.38</td>
+                <td>Rs.392.28</td>
+                <td class="loss">Rs.-3348.66</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>36</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0014, range=0.0008, VIX=12.2</td>
+                <td>2025-11-13 09:30</td>
+                <td>2025-11-13 09:35</td>
+                <td>STOP_LOSS</td>
+                <td>25888.65</td>
+                <td>25877.85</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26000, BUY 1L CE26050, SELL 1L PE25800, BUY 1L PE25750</td>
+                <td class="loss">Rs.-2940.61</td>
+                <td>Rs.392.20</td>
+                <td class="loss">Rs.-3332.80</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>37</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0017, RSI=45.6, VIX=12.2</td>
+                <td>2025-11-13 09:35</td>
+                <td>2025-11-13 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>25877.85</td>
+                <td>25878.55</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25900, SELL 1L PE25850</td>
+                <td class="profit">Rs.3418.05</td>
+                <td>Rs.211.93</td>
+                <td class="profit">Rs.3206.12</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>38</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0008, range=0.0006, VIX=12.2</td>
+                <td>2025-11-13 09:40</td>
+                <td>2025-11-13 09:45</td>
+                <td>STOP_LOSS</td>
+                <td>25878.55</td>
+                <td>25872.75</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26000, BUY 1L CE26050, SELL 1L PE25800, BUY 1L PE25750</td>
+                <td class="loss">Rs.-2946.70</td>
+                <td>Rs.392.23</td>
+                <td class="loss">Rs.-3338.93</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>39</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0002, range=0.0013, VIX=12.2</td>
+                <td>2025-11-13 09:45</td>
+                <td>2025-11-13 09:50</td>
+                <td>STOP_LOSS</td>
+                <td>25872.75</td>
+                <td>25876.15</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25950, BUY 1L CE26000, SELL 1L PE25750, BUY 1L PE25700</td>
+                <td class="loss">Rs.-2941.21</td>
+                <td>Rs.392.20</td>
+                <td class="loss">Rs.-3333.42</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>40</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0011, RSI=14.9, VIX=12.1</td>
+                <td>2025-11-14 09:25</td>
+                <td>2025-11-14 09:30</td>
+                <td>STOP_LOSS</td>
+                <td>25766.30</td>
+                <td>25886.25</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25750, SELL 1L PE25700</td>
+                <td class="loss">Rs.-4980.11</td>
+                <td>Rs.209.74</td>
+                <td class="loss">Rs.-5189.85</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>41</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0059, RSI=58.4, VIX=11.9</td>
+                <td>2025-11-14 09:35</td>
+                <td>2025-11-14 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>25937.45</td>
+                <td>25930.20</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE25950, SELL 1L CE26000</td>
+                <td class="profit">Rs.3327.88</td>
+                <td>Rs.211.32</td>
+                <td class="profit">Rs.3116.56</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>42</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0063, RSI=56.0, VIX=11.9</td>
+                <td>2025-11-14 09:40</td>
+                <td>2025-11-14 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>25930.20</td>
+                <td>25918.15</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE25950, SELL 1L CE26000</td>
+                <td class="profit">Rs.3340.95</td>
+                <td>Rs.211.41</td>
+                <td class="profit">Rs.3129.54</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>43</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0059, RSI=55.8, VIX=12.0</td>
+                <td>2025-11-14 09:45</td>
+                <td>2025-11-14 09:50</td>
+                <td>TARGET_HIT</td>
+                <td>25918.15</td>
+                <td>25931.60</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE25900, SELL 1L CE25950</td>
+                <td class="profit">Rs.3347.80</td>
+                <td>Rs.211.46</td>
+                <td class="profit">Rs.3136.34</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>44</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0018, RSI=57.3, VIX=12.0</td>
+                <td>2025-11-14 09:50</td>
+                <td>2025-11-14 09:55</td>
+                <td>TARGET_HIT</td>
+                <td>25931.60</td>
+                <td>25916.80</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE25950, SELL 1L CE26000</td>
+                <td class="profit">Rs.3349.53</td>
+                <td>Rs.211.47</td>
+                <td class="profit">Rs.3138.06</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>45</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0011, range=0.0004, VIX=12.0</td>
+                <td>2025-11-18 09:25</td>
+                <td>2025-11-18 09:30</td>
+                <td>STOP_LOSS</td>
+                <td>25942.40</td>
+                <td>25923.20</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26050, BUY 1L CE26100, SELL 1L PE25850, BUY 1L PE25800</td>
+                <td class="loss">Rs.-2910.39</td>
+                <td>Rs.392.05</td>
+                <td class="loss">Rs.-3302.44</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>46</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0012, range=0.0011, VIX=12.0</td>
+                <td>2025-11-18 09:30</td>
+                <td>2025-11-18 09:35</td>
+                <td>STOP_LOSS</td>
+                <td>25923.20</td>
+                <td>25905.40</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26000, BUY 1L CE26050, SELL 1L PE25800, BUY 1L PE25750</td>
+                <td class="loss">Rs.-2905.82</td>
+                <td>Rs.392.03</td>
+                <td class="loss">Rs.-3297.84</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>47</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0018, RSI=38.4, VIX=12.0</td>
+                <td>2025-11-18 09:45</td>
+                <td>2025-11-18 09:50</td>
+                <td>TARGET_HIT</td>
+                <td>25895.20</td>
+                <td>25898.85</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25900, SELL 1L PE25850</td>
+                <td class="profit">Rs.3367.20</td>
+                <td>Rs.211.59</td>
+                <td class="profit">Rs.3155.62</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>48</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0009, range=0.0009, VIX=12.2</td>
+                <td>2025-11-18 09:50</td>
+                <td>2025-11-18 09:55</td>
+                <td>STOP_LOSS</td>
+                <td>25898.85</td>
+                <td>25894.70</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26000, BUY 1L CE26050, SELL 1L PE25800, BUY 1L PE25750</td>
+                <td class="loss">Rs.-2956.27</td>
+                <td>Rs.392.28</td>
+                <td class="loss">Rs.-3348.54</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>49</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0004, range=0.0008, VIX=12.1</td>
+                <td>2025-11-18 09:55</td>
+                <td>2025-11-19 09:00</td>
+                <td>TARGET_HIT</td>
+                <td>25894.70</td>
+                <td>26042.30</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26000, BUY 1L CE26050, SELL 1L PE25800, BUY 1L PE25750</td>
+                <td class="profit">Rs.2165.21</td>
+                <td>Rs.389.36</td>
+                <td class="profit">Rs.1775.85</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>50</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0000, range=0.0005, VIX=12.0</td>
+                <td>2025-11-19 09:55</td>
+                <td>2025-11-20 09:00</td>
+                <td>TARGET_HIT</td>
+                <td>26052.70</td>
+                <td>26205.80</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26150, BUY 1L CE26200, SELL 1L PE25950, BUY 1L PE25900</td>
+                <td class="profit">Rs.2167.58</td>
+                <td>Rs.389.38</td>
+                <td class="profit">Rs.1778.21</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>51</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0007, range=0.0007, VIX=12.2</td>
+                <td>2025-11-20 09:45</td>
+                <td>2025-11-20 09:50</td>
+                <td>STOP_LOSS</td>
+                <td>26191.15</td>
+                <td>26196.55</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26300, BUY 1L CE26350, SELL 1L PE26100, BUY 1L PE26050</td>
+                <td class="loss">Rs.-2970.08</td>
+                <td>Rs.392.34</td>
+                <td class="loss">Rs.-3362.42</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>52</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0004, range=0.0005, VIX=12.2</td>
+                <td>2025-11-20 09:50</td>
+                <td>2025-11-20 09:55</td>
+                <td>STOP_LOSS</td>
+                <td>26196.55</td>
+                <td>26197.40</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26300, BUY 1L CE26350, SELL 1L PE26100, BUY 1L PE26050</td>
+                <td class="loss">Rs.-2975.58</td>
+                <td>Rs.392.37</td>
+                <td class="loss">Rs.-3367.95</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>53</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0004, range=0.0005, VIX=12.1</td>
+                <td>2025-11-20 09:55</td>
+                <td>2025-11-21 09:00</td>
+                <td>TARGET_HIT</td>
+                <td>26197.40</td>
+                <td>26150.60</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26300, BUY 1L CE26350, SELL 1L PE26100, BUY 1L PE26050</td>
+                <td class="profit">Rs.2205.05</td>
+                <td>Rs.389.58</td>
+                <td class="profit">Rs.1815.47</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>54</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0029, RSI=18.0, VIX=13.8</td>
+                <td>2025-11-21 09:25</td>
+                <td>2025-11-21 09:30</td>
+                <td>TARGET_HIT</td>
+                <td>26070.35</td>
+                <td>26078.50</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE26050, SELL 1L PE26000</td>
+                <td class="profit">Rs.3877.08</td>
+                <td>Rs.215.04</td>
+                <td class="profit">Rs.3662.04</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>55</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0019, RSI=22.6, VIX=13.8</td>
+                <td>2025-11-21 09:30</td>
+                <td>2025-11-21 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>26078.50</td>
+                <td>26070.20</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE26100, SELL 1L PE26050</td>
+                <td class="profit">Rs.3872.66</td>
+                <td>Rs.215.01</td>
+                <td class="profit">Rs.3657.65</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>56</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0014, RSI=15.3, VIX=13.7</td>
+                <td>2025-11-21 09:35</td>
+                <td>2025-11-21 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>26070.20</td>
+                <td>26069.35</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE26050, SELL 1L PE26000</td>
+                <td class="profit">Rs.3854.53</td>
+                <td>Rs.214.89</td>
+                <td class="profit">Rs.3639.65</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>57</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0002, range=0.0004, VIX=13.4</td>
+                <td>2025-11-21 09:55</td>
+                <td>2025-11-24 09:00</td>
+                <td>TARGET_HIT</td>
+                <td>26063.95</td>
+                <td>26026.15</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26150, BUY 1L CE26200, SELL 1L PE25950, BUY 1L PE25900</td>
+                <td class="profit">Rs.3877.65</td>
+                <td>Rs.389.16</td>
+                <td class="profit">Rs.3488.49</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>58</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0006, range=0.0009, VIX=13.2</td>
+                <td>2025-11-24 09:25</td>
+                <td>2025-11-24 09:30</td>
+                <td>STOP_LOSS</td>
+                <td>26039.05</td>
+                <td>25977.20</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26150, BUY 1L CE26200, SELL 1L PE25950, BUY 1L PE25900</td>
+                <td class="loss">Rs.-3203.15</td>
+                <td>Rs.393.50</td>
+                <td class="loss">Rs.-3596.65</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>59</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0019, RSI=21.0, VIX=13.3</td>
+                <td>2025-11-24 09:30</td>
+                <td>2025-11-24 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>25977.20</td>
+                <td>25964.55</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE26000, SELL 1L PE25950</td>
+                <td class="profit">Rs.3720.14</td>
+                <td>Rs.213.98</td>
+                <td class="profit">Rs.3506.17</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>60</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0025, RSI=22.0, VIX=13.3</td>
+                <td>2025-11-24 09:35</td>
+                <td>2025-11-24 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>25964.55</td>
+                <td>25954.40</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25950, SELL 1L PE25900</td>
+                <td class="profit">Rs.3721.14</td>
+                <td>Rs.213.98</td>
+                <td class="profit">Rs.3507.15</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>61</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0025, RSI=17.5, VIX=13.2</td>
+                <td>2025-11-24 09:40</td>
+                <td>2025-11-24 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>25954.40</td>
+                <td>25950.95</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25950, SELL 1L PE25900</td>
+                <td class="profit">Rs.3711.27</td>
+                <td>Rs.213.92</td>
+                <td class="profit">Rs.3497.36</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>62</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0034, RSI=18.0, VIX=13.2</td>
+                <td>2025-11-24 09:45</td>
+                <td>2025-11-24 09:50</td>
+                <td>TARGET_HIT</td>
+                <td>25950.95</td>
+                <td>25930.90</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25950, SELL 1L PE25900</td>
+                <td class="profit">Rs.3699.57</td>
+                <td>Rs.213.84</td>
+                <td class="profit">Rs.3485.73</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>63</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0018, RSI=24.6, VIX=12.3</td>
+                <td>2025-11-25 09:25</td>
+                <td>2025-11-25 09:30</td>
+                <td>TARGET_HIT</td>
+                <td>25899.80</td>
+                <td>25883.40</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25900, SELL 1L PE25850</td>
+                <td class="profit">Rs.3443.33</td>
+                <td>Rs.212.10</td>
+                <td class="profit">Rs.3231.22</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>64</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0031, RSI=24.0, VIX=12.2</td>
+                <td>2025-11-25 09:30</td>
+                <td>2025-11-25 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>25883.40</td>
+                <td>25887.40</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25900, SELL 1L PE25850</td>
+                <td class="profit">Rs.3418.78</td>
+                <td>Rs.211.94</td>
+                <td class="profit">Rs.3206.85</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>65</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0028, RSI=19.3, VIX=12.2</td>
+                <td>2025-11-25 09:35</td>
+                <td>2025-11-25 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>25887.40</td>
+                <td>25886.00</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25900, SELL 1L PE25850</td>
+                <td class="profit">Rs.3424.90</td>
+                <td>Rs.211.98</td>
+                <td class="profit">Rs.3212.92</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>66</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0014, RSI=25.5, VIX=12.3</td>
+                <td>2025-11-25 09:40</td>
+                <td>2025-11-25 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>25886.00</td>
+                <td>25879.35</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25900, SELL 1L PE25850</td>
+                <td class="profit">Rs.3433.10</td>
+                <td>Rs.212.03</td>
+                <td class="profit">Rs.3221.07</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>67</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0004, range=0.0005, VIX=12.2</td>
+                <td>2025-11-25 09:50</td>
+                <td>2025-11-25 09:55</td>
+                <td>STOP_LOSS</td>
+                <td>25873.50</td>
+                <td>25860.30</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE25950, BUY 1L CE26000, SELL 1L PE25750, BUY 1L PE25700</td>
+                <td class="loss">Rs.-2943.71</td>
+                <td>Rs.392.21</td>
+                <td class="loss">Rs.-3335.93</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>68</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0015, RSI=86.9, VIX=12.0</td>
+                <td>2025-11-26 09:35</td>
+                <td>2025-11-26 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>26215.15</td>
+                <td>26213.50</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26200, SELL 1L CE26250</td>
+                <td class="profit">Rs.3397.48</td>
+                <td>Rs.211.79</td>
+                <td class="profit">Rs.3185.69</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>69</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0011, RSI=90.0, VIX=12.0</td>
+                <td>2025-11-26 09:40</td>
+                <td>2025-11-26 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>26213.50</td>
+                <td>26205.15</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26200, SELL 1L CE26250</td>
+                <td class="profit">Rs.3394.44</td>
+                <td>Rs.211.77</td>
+                <td class="profit">Rs.3182.67</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>70</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0005, range=0.0005, VIX=12.0</td>
+                <td>2025-11-26 09:45</td>
+                <td>2025-11-26 09:50</td>
+                <td>STOP_LOSS</td>
+                <td>26205.15</td>
+                <td>26210.45</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26300, BUY 1L CE26350, SELL 1L PE26100, BUY 1L PE26050</td>
+                <td class="loss">Rs.-2944.76</td>
+                <td>Rs.392.22</td>
+                <td class="loss">Rs.-3336.98</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>71</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0004, range=0.0005, VIX=12.1</td>
+                <td>2025-11-26 09:50</td>
+                <td>2025-11-26 09:55</td>
+                <td>STOP_LOSS</td>
+                <td>26210.45</td>
+                <td>26203.50</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26300, BUY 1L CE26350, SELL 1L PE26100, BUY 1L PE26050</td>
+                <td class="loss">Rs.-2957.59</td>
+                <td>Rs.392.28</td>
+                <td class="loss">Rs.-3349.87</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>72</td>
+                <td>range_premium</td>
+                <td>IRON_CONDOR</td>
+                <td>NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom_5=0.0004, range=0.0005, VIX=12.0</td>
+                <td>2025-11-26 09:55</td>
+                <td>2025-11-27 09:00</td>
+                <td>TARGET_HIT</td>
+                <td>26203.50</td>
+                <td>26205.40</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>SELL 1L CE26300, BUY 1L CE26350, SELL 1L PE26100, BUY 1L PE26050</td>
+                <td class="profit">Rs.2183.76</td>
+                <td>Rs.389.46</td>
+                <td class="profit">Rs.1794.30</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>73</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0013, RSI=55.3, VIX=11.8</td>
+                <td>2025-11-27 09:40</td>
+                <td>2025-11-27 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>26212.65</td>
+                <td>26221.80</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26200, SELL 1L CE26250</td>
+                <td class="profit">Rs.3349.03</td>
+                <td>Rs.211.46</td>
+                <td class="profit">Rs.3137.57</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>74</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0014, RSI=52.8, VIX=11.8</td>
+                <td>2025-11-27 09:45</td>
+                <td>2025-11-27 09:50</td>
+                <td>TARGET_HIT</td>
+                <td>26221.80</td>
+                <td>26220.55</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26200, SELL 1L CE26250</td>
+                <td class="profit">Rs.3330.38</td>
+                <td>Rs.211.34</td>
+                <td class="profit">Rs.3119.04</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>75</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0016, RSI=16.2, VIX=11.7</td>
+                <td>2025-12-01 09:25</td>
+                <td>2025-12-01 09:30</td>
+                <td>TARGET_HIT</td>
+                <td>26141.95</td>
+                <td>26180.55</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE26150, SELL 1L PE26100</td>
+                <td class="profit">Rs.3297.65</td>
+                <td>Rs.211.12</td>
+                <td class="profit">Rs.3086.53</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>76</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0011, RSI=82.5, VIX=10.9</td>
+                <td>2025-12-04 09:25</td>
+                <td>2025-12-04 09:30</td>
+                <td>TARGET_HIT</td>
+                <td>26042.25</td>
+                <td>26049.40</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26050, SELL 1L CE26100</td>
+                <td class="profit">Rs.3062.88</td>
+                <td>Rs.209.53</td>
+                <td class="profit">Rs.2853.35</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>77</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0019, RSI=81.5, VIX=10.8</td>
+                <td>2025-12-04 09:30</td>
+                <td>2025-12-04 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>26049.40</td>
+                <td>26046.60</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26050, SELL 1L CE26100</td>
+                <td class="profit">Rs.3038.40</td>
+                <td>Rs.209.36</td>
+                <td class="profit">Rs.2829.04</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>78</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0017, RSI=77.9, VIX=10.8</td>
+                <td>2025-12-04 09:35</td>
+                <td>2025-12-04 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>26046.60</td>
+                <td>26037.70</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26050, SELL 1L CE26100</td>
+                <td class="profit">Rs.3029.64</td>
+                <td>Rs.209.30</td>
+                <td class="profit">Rs.2820.33</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>79</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0015, RSI=81.8, VIX=10.3</td>
+                <td>2025-12-05 09:30</td>
+                <td>2025-12-05 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>26186.90</td>
+                <td>26190.55</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26200, SELL 1L CE26250</td>
+                <td class="profit">Rs.2924.34</td>
+                <td>Rs.208.59</td>
+                <td class="profit">Rs.2715.75</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>80</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0019, RSI=80.8, VIX=10.3</td>
+                <td>2025-12-05 09:35</td>
+                <td>2025-12-05 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>26190.55</td>
+                <td>26188.65</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26200, SELL 1L CE26250</td>
+                <td class="profit">Rs.2910.61</td>
+                <td>Rs.208.50</td>
+                <td class="profit">Rs.2702.11</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>81</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0016, RSI=79.5, VIX=10.3</td>
+                <td>2025-12-05 09:40</td>
+                <td>2025-12-05 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>26188.65</td>
+                <td>26194.65</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26200, SELL 1L CE26250</td>
+                <td class="profit">Rs.2910.40</td>
+                <td>Rs.208.50</td>
+                <td class="profit">Rs.2701.90</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>82</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0015, RSI=81.0, VIX=10.3</td>
+                <td>2025-12-05 09:45</td>
+                <td>2025-12-05 09:50</td>
+                <td>TARGET_HIT</td>
+                <td>26194.65</td>
+                <td>26193.95</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26200, SELL 1L CE26250</td>
+                <td class="profit">Rs.2911.06</td>
+                <td>Rs.208.50</td>
+                <td class="profit">Rs.2702.56</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>83</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0018, RSI=18.7, VIX=11.0</td>
+                <td>2025-12-08 09:55</td>
+                <td>2025-12-09 09:00</td>
+                <td>TARGET_HIT</td>
+                <td>25932.80</td>
+                <td>25817.90</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25950, SELL 1L PE25900</td>
+                <td class="profit">Rs.3086.42</td>
+                <td>Rs.209.69</td>
+                <td class="profit">Rs.2876.73</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>84</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0020, RSI=74.3, VIX=10.4</td>
+                <td>2025-12-11 09:35</td>
+                <td>2025-12-11 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>25906.05</td>
+                <td>25895.45</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE25900, SELL 1L CE25950</td>
+                <td class="profit">Rs.2912.57</td>
+                <td>Rs.208.51</td>
+                <td class="profit">Rs.2704.05</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>85</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0011, RSI=71.5, VIX=10.3</td>
+                <td>2025-12-11 09:40</td>
+                <td>2025-12-11 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>25895.45</td>
+                <td>25901.65</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE25900, SELL 1L CE25950</td>
+                <td class="profit">Rs.2894.59</td>
+                <td>Rs.208.39</td>
+                <td class="profit">Rs.2686.20</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>86</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0010, RSI=73.1, VIX=10.3</td>
+                <td>2025-12-11 09:45</td>
+                <td>2025-12-11 09:50</td>
+                <td>TARGET_HIT</td>
+                <td>25901.65</td>
+                <td>25899.90</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE25900, SELL 1L CE25950</td>
+                <td class="profit">Rs.2889.69</td>
+                <td>Rs.208.36</td>
+                <td class="profit">Rs.2681.34</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>87</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0012, RSI=85.9, VIX=10.1</td>
+                <td>2025-12-12 09:35</td>
+                <td>2025-12-12 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>26051.80</td>
+                <td>26053.95</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26050, SELL 1L CE26100</td>
+                <td class="profit">Rs.2850.17</td>
+                <td>Rs.208.09</td>
+                <td class="profit">Rs.2642.08</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>88</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0012, RSI=84.5, VIX=10.1</td>
+                <td>2025-12-12 09:40</td>
+                <td>2025-12-12 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>26053.95</td>
+                <td>26045.85</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26050, SELL 1L CE26100</td>
+                <td class="profit">Rs.2844.78</td>
+                <td>Rs.208.05</td>
+                <td class="profit">Rs.2636.73</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>89</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0013, RSI=18.0, VIX=10.0</td>
+                <td>2025-12-16 09:40</td>
+                <td>2025-12-16 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>25856.05</td>
+                <td>25840.85</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25850, SELL 1L PE25800</td>
+                <td class="profit">Rs.2800.83</td>
+                <td>Rs.207.75</td>
+                <td class="profit">Rs.2593.08</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>90</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0017, RSI=14.7, VIX=10.1</td>
+                <td>2025-12-16 09:45</td>
+                <td>2025-12-16 09:50</td>
+                <td>TARGET_HIT</td>
+                <td>25840.85</td>
+                <td>25849.10</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25850, SELL 1L PE25800</td>
+                <td class="profit">Rs.2810.35</td>
+                <td>Rs.207.82</td>
+                <td class="profit">Rs.2602.53</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>91</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0017, RSI=52.0, VIX=10.0</td>
+                <td>2026-01-05 09:25</td>
+                <td>2026-01-05 09:30</td>
+                <td>TARGET_HIT</td>
+                <td>26280.10</td>
+                <td>26269.25</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE26300, SELL 1L CE26350</td>
+                <td class="profit">Rs.2838.25</td>
+                <td>Rs.208.01</td>
+                <td class="profit">Rs.2630.24</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>92</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0014, RSI=29.7, VIX=10.0</td>
+                <td>2026-01-05 09:45</td>
+                <td>2026-01-05 09:50</td>
+                <td>TARGET_HIT</td>
+                <td>26243.55</td>
+                <td>26238.45</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE26250, SELL 1L PE26200</td>
+                <td class="profit">Rs.2845.64</td>
+                <td>Rs.208.06</td>
+                <td class="profit">Rs.2637.58</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>93</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0012, RSI=28.2, VIX=10.0</td>
+                <td>2026-01-05 09:50</td>
+                <td>2026-01-05 09:55</td>
+                <td>TARGET_HIT</td>
+                <td>26238.45</td>
+                <td>26244.65</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE26250, SELL 1L PE26200</td>
+                <td class="profit">Rs.2839.42</td>
+                <td>Rs.208.02</td>
+                <td class="profit">Rs.2631.40</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>94</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0023, RSI=12.7, VIX=10.6</td>
+                <td>2026-01-08 09:30</td>
+                <td>2026-01-08 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>25868.15</td>
+                <td>25871.85</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25850, SELL 1L PE25800</td>
+                <td class="profit">Rs.2958.59</td>
+                <td>Rs.208.82</td>
+                <td class="profit">Rs.2749.77</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>95</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0023, RSI=13.7, VIX=10.7</td>
+                <td>2026-01-08 09:35</td>
+                <td>2026-01-08 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>25871.85</td>
+                <td>25878.05</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25850, SELL 1L PE25800</td>
+                <td class="profit">Rs.2978.57</td>
+                <td>Rs.208.96</td>
+                <td class="profit">Rs.2769.62</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>96</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0016, RSI=12.4, VIX=10.7</td>
+                <td>2026-01-08 09:40</td>
+                <td>2026-01-08 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>25878.05</td>
+                <td>25874.10</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25900, SELL 1L PE25850</td>
+                <td class="profit">Rs.2979.29</td>
+                <td>Rs.208.96</td>
+                <td class="profit">Rs.2770.33</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>97</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0014, RSI=7.6, VIX=10.6</td>
+                <td>2026-01-08 09:45</td>
+                <td>2026-01-08 09:50</td>
+                <td>TARGET_HIT</td>
+                <td>25874.10</td>
+                <td>25875.80</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25850, SELL 1L PE25800</td>
+                <td class="profit">Rs.2959.27</td>
+                <td>Rs.208.83</td>
+                <td class="profit">Rs.2750.45</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>98</td>
+                <td>momentum_breakout</td>
+                <td>BULL_CALL_SPREAD</td>
+                <td>BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom_5=0.0025, RSI=90.1, VIX=11.4</td>
+                <td>2026-01-12 09:25</td>
+                <td>2026-01-12 09:30</td>
+                <td>TARGET_HIT</td>
+                <td>25810.45</td>
+                <td>25783.85</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td>BUY 1L CE25800, SELL 1L CE25850</td>
+                <td class="profit">Rs.3180.57</td>
+                <td>Rs.210.32</td>
+                <td class="profit">Rs.2970.25</td>
+            </tr>
+            
+            <tr class="loss">
+                <td>99</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0013, RSI=39.9, VIX=11.1</td>
+                <td>2026-01-13 09:55</td>
+                <td>2026-01-14 09:00</td>
+                <td>TIME_STOP</td>
+                <td>25714.20</td>
+                <td>25636.40</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25700, SELL 1L PE25650</td>
+                <td class="loss">Rs.-528.51</td>
+                <td>Rs.207.01</td>
+                <td class="loss">Rs.-735.52</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>100</td>
+                <td>momentum_breakout</td>
+                <td>BEAR_PUT_SPREAD</td>
+                <td>BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom_5=-0.0017, RSI=40.4, VIX=11.3</td>
+                <td>2026-01-14 09:40</td>
+                <td>2026-01-14 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>25652.85</td>
+                <td>25660.15</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td>BUY 1L PE25650, SELL 1L PE25600</td>
+                <td class="profit">Rs.3133.44</td>
+                <td>Rs.210.01</td>
+                <td class="profit">Rs.2923.44</td>
+            </tr>
+            
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <script>
+        const ctx = document.getElementById('equityChart').getContext('2d');
+        const equityData = [200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 200000.0, 194793.42307678115, 194793.42307678115, 194793.42307678115, 194793.42307678115, 194793.42307678115, 194793.42307678115, 194793.42307678115, 197964.3729619576, 197964.3729619576, 197964.3729619576, 194673.221093192, 191374.98281021506, 191374.98281021506, 191374.98281021506, 191374.98281021506, 191374.98281021506, 191374.98281021506, 191374.98281021506, 191374.98281021506, 194549.9387138643, 197724.1231273619, 200886.90738768387, 204038.34585881414, 200740.73294644174, 200740.73294644174, 200740.73294644174, 200740.73294644174, 200740.73294644174, 200740.73294644174, 200740.73294644174, 197297.09103136946, 193856.62045708532, 190414.69293897075, 190414.69293897075, 190414.69293897075, 190414.69293897075, 190414.69293897075, 190414.69293897075, 190414.69293897075, 190414.69293897075, 190414.69293897075, 190414.69293897075, 190414.69293897075, 190414.69293897075, 190414.69293897075, 190414.69293897075, 186993.20426144893, 183571.59070302735, 185735.92413679874, 185735.92413679874, 185735.92413679874, 185735.92413679874, 185735.92413679874, 185735.92413679874, 182386.012212287, 185612.96577016544, 185612.96577016544, 188824.3010531882, 192026.56861033893, 188687.01289920165, 188687.01289920165, 188687.01289920165, 188687.01289920165, 188687.01289920165, 188687.01289920165, 188687.01289920165, 185311.24091110518, 188566.5171820991, 185186.89999910604, 181804.36800924462, 178413.00977055455, 178413.00977055455, 178413.00977055455, 178413.00977055455, 178413.00977055455, 178413.00977055455, 178413.00977055455, 178413.00977055455, 178413.00977055455, 178413.00977055455, 178413.00977055455, 178413.00977055455, 175092.8033108768, 171760.2475615509, 173555.29841767065, 173555.29841767065, 173555.29841767065, 173555.29841767065, 173555.29841767065, 173555.29841767065, 173555.29841767065, 176800.66925542057, 176800.66925542057, 176800.66925542057, 173409.75125144806, 170023.268264035, 171859.60734100032, 171859.60734100032, 171859.60734100032, 171859.60734100032, 171859.60734100032, 171859.60734100032, 171859.60734100032, 171859.60734100032, 171859.60734100032, 171859.60734100032, 168541.0479135047, 165228.67510866918, 167024.2125231042, 167024.2125231042, 167024.2125231042, 167024.2125231042, 167024.2125231042, 167024.2125231042, 163675.5530844198, 160342.74920066682, 163548.8674238047, 160209.93449448363, 156876.51882657516, 156876.51882657516, 156876.51882657516, 156876.51882657516, 156876.51882657516, 156876.51882657516, 156876.51882657516, 156876.51882657516, 151686.67322321213, 151686.67322321213, 154803.2303280621, 157932.7710712062, 161069.1104016924, 164207.1752845037, 164207.1752845037, 164207.1752845037, 164207.1752845037, 164207.1752845037, 164207.1752845037, 164207.1752845037, 160904.73547304282, 157606.89184897664, 157606.89184897664, 157606.89184897664, 160762.5088755765, 157413.96529924107, 159189.8139411285, 159189.8139411285, 159189.8139411285, 159189.8139411285, 159189.8139411285, 159189.8139411285, 159189.8139411285, 159189.8139411285, 159189.8139411285, 159189.8139411285, 159189.8139411285, 159189.8139411285, 160968.02309420306, 160968.02309420306, 160968.02309420306, 160968.02309420306, 160968.02309420306, 160968.02309420306, 160968.02309420306, 160968.02309420306, 160968.02309420306, 160968.02309420306, 157605.60195201394, 154237.65111097242, 156053.12470072196, 156053.12470072196, 156053.12470072196, 156053.12470072196, 156053.12470072196, 156053.12470072196, 159715.16467300468, 163372.81364334942, 167012.45924240284, 167012.45924240284, 167012.45924240284, 167012.45924240284, 170500.95364968787, 170500.95364968787, 170500.95364968787, 170500.95364968787, 170500.95364968787, 170500.95364968787, 166904.3015013013, 170410.46822322096, 173917.62081796807, 177414.97628372605, 180900.70682461947, 180900.70682461947, 180900.70682461947, 180900.70682461947, 180900.70682461947, 180900.70682461947, 180900.70682461947, 180900.70682461947, 184131.93065841828, 187338.77698671707, 190551.70191210508, 193772.77317536194, 193772.77317536194, 190436.8449757863, 190436.8449757863, 190436.8449757863, 190436.8449757863, 190436.8449757863, 190436.8449757863, 190436.8449757863, 190436.8449757863, 190436.8449757863, 193622.53588368976, 196805.2024999968, 193468.22339303882, 190118.35348474985, 191912.65485074365, 191912.65485074365, 191912.65485074365, 191912.65485074365, 191912.65485074365, 191912.65485074365, 191912.65485074365, 191912.65485074365, 191912.65485074365, 195050.22322239823, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 198169.2631994758, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 201255.79643188033, 204109.14943426868, 206938.1890083587, 209758.5222140208, 209758.5222140208, 209758.5222140208, 209758.5222140208, 209758.5222140208, 209758.5222140208, 209758.5222140208, 209758.5222140208, 209758.5222140208, 209758.5222140208, 209758.5222140208, 212474.2751620517, 215176.38576974045, 217878.28665559614, 220580.84982092463, 220580.84982092463, 220580.84982092463, 220580.84982092463, 220580.84982092463, 220580.84982092463, 220580.84982092463, 220580.84982092463, 220580.84982092463, 220580.84982092463, 220580.84982092463, 220580.84982092463, 220580.84982092463, 220580.84982092463, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 223457.58055390915, 226161.63510309998, 228847.83928965512, 231529.17492829385, 231529.17492829385, 231529.17492829385, 231529.17492829385, 231529.17492829385, 231529.17492829385, 231529.17492829385, 231529.17492829385, 231529.17492829385, 231529.17492829385, 234171.25746960958, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 236807.9840697263, 239401.06015588943, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 242003.58855985745, 244633.83144500825, 244633.83144500825, 244633.83144500825, 244633.83144500825, 247271.41413305866, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 249902.81841011485, 252652.58813541554, 255422.20492516478, 258192.53067790263, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 260942.9763112163, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263913.22187654447, 263177.7008248527, 263177.7008248527, 263177.7008248527, 263177.7008248527, 263177.7008248527, 263177.7008248527, 263177.7008248527, 263177.7008248527, 263177.7008248527, 266101.13950417814, 266101.13950417814, 266101.13950417814];
+        
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: equityData.map((_, i) => i),
+                datasets: [{
+                    label: 'Equity',
+                    data: equityData,
+                    borderColor: '#00d4ff',
+                    backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                    fill: true,
+                    tension: 0.1,
+                    pointRadius: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: {
+                        grid: { color: 'rgba(255,255,255,0.1)' },
+                        ticks: {
+                            color: '#888',
+                            callback: function(value) { return 'Rs.' + value.toLocaleString(); }
+                        }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { display: false }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
+        

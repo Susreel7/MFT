@@ -1,0 +1,1950 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MFT End-to-End Backtest Report</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #eee;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            background: linear-gradient(90deg, #00d4ff, #7b2cbf);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        h2 {
+            color: #00d4ff;
+            margin: 30px 0 15px;
+            border-bottom: 2px solid #00d4ff;
+            padding-bottom: 10px;
+        }
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .metric-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .metric-card h3 {
+            font-size: 0.9em;
+            color: #888;
+            margin-bottom: 10px;
+        }
+        .metric-card .value {
+            font-size: 1.8em;
+            font-weight: bold;
+        }
+        .profit { color: #00ff88; }
+        .loss { color: #ff4444; }
+        .chart-container {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        th {
+            background: rgba(0,212,255,0.2);
+            color: #00d4ff;
+        }
+        tr:hover {
+            background: rgba(255,255,255,0.05);
+        }
+        .summary-box {
+            background: rgba(0,212,255,0.1);
+            border: 1px solid #00d4ff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>MFT End-to-End Backtest Report</h1>
+        
+        <div class="summary-box">
+            <p>Period: 6 months | Initial Capital: Rs.200,000 | Total Trades: 127</p>
+            <p>Generated: 2026-01-14 21:53:22</p>
+        </div>
+        
+        <h2>Performance Summary</h2>
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <h3>Total Return</h3>
+                <div class="value profit">
+                    Rs.1,857,680.63
+                </div>
+            </div>
+            <div class="metric-card">
+                <h3>Return %</h3>
+                <div class="value profit">
+                    928.84%
+                </div>
+            </div>
+            <div class="metric-card">
+                <h3>Win Rate</h3>
+                <div class="value">100.0%</div>
+            </div>
+            <div class="metric-card">
+                <h3>Total Trades</h3>
+                <div class="value">127</div>
+            </div>
+            <div class="metric-card">
+                <h3>Profit Factor</h3>
+                <div class="value">inf</div>
+            </div>
+            <div class="metric-card">
+                <h3>Max Drawdown</h3>
+                <div class="value loss">0.00%</div>
+            </div>
+            <div class="metric-card">
+                <h3>Sharpe Ratio</h3>
+                <div class="value">21.78</div>
+            </div>
+            <div class="metric-card">
+                <h3>Avg Daily P&L</h3>
+                <div class="value profit">
+                    Rs.10320.45
+                </div>
+            </div>
+        </div>
+        
+        <h2>Equity Curve</h2>
+        <div class="chart-container">
+            <canvas id="equityChart" height="100"></canvas>
+        </div>
+        
+        <h2>Strategy Performance</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Strategy</th>
+                    <th>Trades</th>
+                    <th>Wins</th>
+                    <th>Losses</th>
+                    <th>Win Rate</th>
+                    <th>Total P&L</th>
+                    <th>Avg P&L</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+            <tr>
+                <td>expiry_day</td>
+                <td>16</td>
+                <td>16</td>
+                <td>0</td>
+                <td>100.0%</td>
+                <td class="profit">266509.17</td>
+                <td>16656.82</td>
+            </tr>
+            
+            <tr>
+                <td>range_trading</td>
+                <td>111</td>
+                <td>111</td>
+                <td>0</td>
+                <td>100.0%</td>
+                <td class="profit">1591171.46</td>
+                <td>14334.88</td>
+            </tr>
+            
+            </tbody>
+        </table>
+        
+        <h2>Detailed Statistics</h2>
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <h3>Gross Profit</h3>
+                <div class="value profit">Rs.1,857,680.63</div>
+            </div>
+            <div class="metric-card">
+                <h3>Gross Loss</h3>
+                <div class="value loss">Rs.0.00</div>
+            </div>
+            <div class="metric-card">
+                <h3>Avg Win</h3>
+                <div class="value profit">Rs.14,627.41</div>
+            </div>
+            <div class="metric-card">
+                <h3>Avg Loss</h3>
+                <div class="value loss">Rs.0.00</div>
+            </div>
+            <div class="metric-card">
+                <h3>Largest Win</h3>
+                <div class="value profit">Rs.19,200.97</div>
+            </div>
+            <div class="metric-card">
+                <h3>Largest Loss</h3>
+                <div class="value loss">Rs.0.00</div>
+            </div>
+            <div class="metric-card">
+                <h3>Total Costs</h3>
+                <div class="value">Rs.14,261.38</div>
+            </div>
+            <div class="metric-card">
+                <h3>Trading Days</h3>
+                <div class="value">180</div>
+            </div>
+        </div>
+        
+        <h2>All Trades (127)</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Strategy</th>
+                    <th>Instrument</th>
+                    <th>Direction</th>
+                    <th>Structure</th>
+                    <th>Entry Time</th>
+                    <th>Exit Time</th>
+                    <th>Exit Reason</th>
+                    <th>Spot at Entry</th>
+                    <th>Net P&L</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+            <tr class="profit">
+                <td>1</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2025-07-24 12:30</td>
+                <td>2025-07-24 12:35</td>
+                <td>TARGET_HIT</td>
+                <td>25081.80</td>
+                <td class="profit">16308.87</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>2</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-07-28 13:45</td>
+                <td>2025-07-28 13:50</td>
+                <td>TARGET_HIT</td>
+                <td>24682.80</td>
+                <td class="profit">13597.86</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>3</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-07-28 13:50</td>
+                <td>2025-07-28 13:55</td>
+                <td>TARGET_HIT</td>
+                <td>24696.10</td>
+                <td class="profit">13544.29</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>4</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-07-28 13:55</td>
+                <td>2025-07-28 14:00</td>
+                <td>TARGET_HIT</td>
+                <td>24676.65</td>
+                <td class="profit">13618.77</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>5</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-07-29 09:25</td>
+                <td>2025-07-29 09:30</td>
+                <td>TARGET_HIT</td>
+                <td>24710.40</td>
+                <td class="profit">13540.57</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>6</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-07-29 09:30</td>
+                <td>2025-07-29 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>24696.40</td>
+                <td class="profit">13569.12</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>7</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-07-29 09:35</td>
+                <td>2025-07-29 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>24684.65</td>
+                <td class="profit">13598.98</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>8</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2025-07-31 12:35</td>
+                <td>2025-07-31 12:40</td>
+                <td>TARGET_HIT</td>
+                <td>24867.45</td>
+                <td class="profit">17815.20</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>9</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-04 09:40</td>
+                <td>2025-08-04 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>24598.00</td>
+                <td class="profit">13939.36</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>10</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-04 09:45</td>
+                <td>2025-08-04 09:50</td>
+                <td>TARGET_HIT</td>
+                <td>24604.40</td>
+                <td class="profit">13943.33</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>11</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-04 09:55</td>
+                <td>2025-08-04 10:00</td>
+                <td>TARGET_HIT</td>
+                <td>24608.10</td>
+                <td class="profit">14117.54</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>12</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-05 10:05</td>
+                <td>2025-08-05 10:10</td>
+                <td>TARGET_HIT</td>
+                <td>24633.65</td>
+                <td class="profit">13518.97</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>13</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-05 10:10</td>
+                <td>2025-08-05 10:15</td>
+                <td>TARGET_HIT</td>
+                <td>24618.75</td>
+                <td class="profit">13595.98</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>14</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-05 10:15</td>
+                <td>2025-08-05 10:20</td>
+                <td>TARGET_HIT</td>
+                <td>24634.80</td>
+                <td class="profit">13470.49</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>15</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-07 10:55</td>
+                <td>2025-08-07 11:00</td>
+                <td>TARGET_HIT</td>
+                <td>24426.05</td>
+                <td class="profit">13406.02</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>16</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-07 11:05</td>
+                <td>2025-08-07 11:10</td>
+                <td>TARGET_HIT</td>
+                <td>24411.95</td>
+                <td class="profit">13519.33</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>17</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-07 11:10</td>
+                <td>2025-08-07 11:15</td>
+                <td>TARGET_HIT</td>
+                <td>24411.60</td>
+                <td class="profit">13494.75</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>18</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-08 12:00</td>
+                <td>2025-08-08 12:05</td>
+                <td>TARGET_HIT</td>
+                <td>24404.40</td>
+                <td class="profit">13332.07</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>19</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-11 09:35</td>
+                <td>2025-08-11 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>24376.80</td>
+                <td class="profit">14057.49</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>20</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-11 09:40</td>
+                <td>2025-08-11 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>24381.25</td>
+                <td class="profit">14060.30</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>21</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-11 09:50</td>
+                <td>2025-08-11 09:55</td>
+                <td>TARGET_HIT</td>
+                <td>24395.50</td>
+                <td class="profit">14008.43</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>22</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-12 10:15</td>
+                <td>2025-08-12 10:20</td>
+                <td>TARGET_HIT</td>
+                <td>24650.90</td>
+                <td class="profit">13689.28</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>23</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-12 11:15</td>
+                <td>2025-08-12 11:20</td>
+                <td>TARGET_HIT</td>
+                <td>24580.20</td>
+                <td class="profit">13768.85</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>24</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-12 11:20</td>
+                <td>2025-08-12 11:25</td>
+                <td>TARGET_HIT</td>
+                <td>24573.55</td>
+                <td class="profit">13850.61</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>25</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-13 10:15</td>
+                <td>2025-08-13 10:20</td>
+                <td>TARGET_HIT</td>
+                <td>24577.65</td>
+                <td class="profit">13656.91</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>26</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-13 10:20</td>
+                <td>2025-08-13 10:25</td>
+                <td>TARGET_HIT</td>
+                <td>24577.55</td>
+                <td class="profit">13718.17</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>27</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-13 10:25</td>
+                <td>2025-08-13 10:30</td>
+                <td>TARGET_HIT</td>
+                <td>24592.00</td>
+                <td class="profit">13665.66</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>28</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-14 09:25</td>
+                <td>2025-08-14 09:30</td>
+                <td>TARGET_HIT</td>
+                <td>24634.55</td>
+                <td class="profit">13888.29</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>29</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-14 09:30</td>
+                <td>2025-08-14 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>24618.25</td>
+                <td class="profit">13829.08</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>30</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-14 09:35</td>
+                <td>2025-08-14 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>24648.00</td>
+                <td class="profit">13822.80</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>31</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-18 10:05</td>
+                <td>2025-08-18 10:10</td>
+                <td>TARGET_HIT</td>
+                <td>24990.70</td>
+                <td class="profit">14669.47</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>32</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-18 10:10</td>
+                <td>2025-08-18 10:15</td>
+                <td>TARGET_HIT</td>
+                <td>24988.10</td>
+                <td class="profit">14617.93</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>33</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-18 10:15</td>
+                <td>2025-08-18 10:20</td>
+                <td>TARGET_HIT</td>
+                <td>24993.85</td>
+                <td class="profit">14646.54</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>34</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-19 12:55</td>
+                <td>2025-08-19 13:00</td>
+                <td>TARGET_HIT</td>
+                <td>24991.40</td>
+                <td class="profit">13647.32</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>35</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-19 13:00</td>
+                <td>2025-08-19 13:05</td>
+                <td>TARGET_HIT</td>
+                <td>24986.35</td>
+                <td class="profit">13656.76</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>36</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-19 13:05</td>
+                <td>2025-08-19 13:10</td>
+                <td>TARGET_HIT</td>
+                <td>24983.00</td>
+                <td class="profit">13654.75</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>37</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2025-08-21 12:30</td>
+                <td>2025-08-21 12:35</td>
+                <td>TARGET_HIT</td>
+                <td>25113.60</td>
+                <td class="profit">17771.46</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>38</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-25 09:55</td>
+                <td>2025-08-25 10:00</td>
+                <td>TARGET_HIT</td>
+                <td>24925.95</td>
+                <td class="profit">13782.23</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>39</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-25 10:00</td>
+                <td>2025-08-25 10:05</td>
+                <td>TARGET_HIT</td>
+                <td>24918.70</td>
+                <td class="profit">13840.01</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>40</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-25 10:10</td>
+                <td>2025-08-25 10:15</td>
+                <td>TARGET_HIT</td>
+                <td>24906.25</td>
+                <td class="profit">13844.86</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>41</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-26 10:05</td>
+                <td>2025-08-26 10:10</td>
+                <td>TARGET_HIT</td>
+                <td>24800.65</td>
+                <td class="profit">14028.03</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>42</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-26 10:10</td>
+                <td>2025-08-26 10:15</td>
+                <td>TARGET_HIT</td>
+                <td>24797.45</td>
+                <td class="profit">13988.92</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>43</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-26 10:15</td>
+                <td>2025-08-26 10:20</td>
+                <td>TARGET_HIT</td>
+                <td>24802.90</td>
+                <td class="profit">13905.65</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>44</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-28 10:05</td>
+                <td>2025-08-28 10:10</td>
+                <td>TARGET_HIT</td>
+                <td>24589.50</td>
+                <td class="profit">14081.32</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>45</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-28 10:10</td>
+                <td>2025-08-28 10:15</td>
+                <td>TARGET_HIT</td>
+                <td>24576.95</td>
+                <td class="profit">14220.62</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>46</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-28 10:15</td>
+                <td>2025-08-28 10:20</td>
+                <td>TARGET_HIT</td>
+                <td>24561.45</td>
+                <td class="profit">14137.28</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>47</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-29 09:30</td>
+                <td>2025-08-29 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>24502.05</td>
+                <td class="profit">13366.28</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>48</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-29 09:50</td>
+                <td>2025-08-29 09:55</td>
+                <td>TARGET_HIT</td>
+                <td>24490.95</td>
+                <td class="profit">13335.18</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>49</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-08-29 10:05</td>
+                <td>2025-08-29 10:10</td>
+                <td>TARGET_HIT</td>
+                <td>24475.00</td>
+                <td class="profit">13325.63</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>50</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2025-09-04 12:30</td>
+                <td>2025-09-04 12:35</td>
+                <td>TARGET_HIT</td>
+                <td>24788.70</td>
+                <td class="profit">16624.98</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>51</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2025-09-11 12:30</td>
+                <td>2025-09-11 12:35</td>
+                <td>TARGET_HIT</td>
+                <td>25008.70</td>
+                <td class="profit">15834.52</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>52</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2025-09-18 12:30</td>
+                <td>2025-09-18 12:35</td>
+                <td>TARGET_HIT</td>
+                <td>25398.55</td>
+                <td class="profit">15127.94</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>53</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2025-09-25 12:30</td>
+                <td>2025-09-25 12:35</td>
+                <td>TARGET_HIT</td>
+                <td>24979.50</td>
+                <td class="profit">16249.28</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>54</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2025-10-09 12:30</td>
+                <td>2025-10-09 12:35</td>
+                <td>TARGET_HIT</td>
+                <td>25144.40</td>
+                <td class="profit">15477.72</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>55</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2025-10-16 12:35</td>
+                <td>2025-10-16 12:40</td>
+                <td>TARGET_HIT</td>
+                <td>25510.65</td>
+                <td class="profit">16435.80</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>56</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2025-10-23 12:30</td>
+                <td>2025-10-23 12:35</td>
+                <td>TARGET_HIT</td>
+                <td>26090.40</td>
+                <td class="profit">19200.97</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>57</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-27 10:15</td>
+                <td>2025-10-27 10:20</td>
+                <td>TARGET_HIT</td>
+                <td>25966.50</td>
+                <td class="profit">14905.48</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>58</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-27 10:25</td>
+                <td>2025-10-27 10:30</td>
+                <td>TARGET_HIT</td>
+                <td>25970.25</td>
+                <td class="profit">14933.74</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>59</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-27 10:30</td>
+                <td>2025-10-27 10:35</td>
+                <td>TARGET_HIT</td>
+                <td>25965.05</td>
+                <td class="profit">14969.35</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>60</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-28 09:25</td>
+                <td>2025-10-28 09:30</td>
+                <td>TARGET_HIT</td>
+                <td>25988.85</td>
+                <td class="profit">14621.18</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>61</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-28 09:40</td>
+                <td>2025-10-28 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>26019.50</td>
+                <td class="profit">14743.86</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>62</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-28 09:45</td>
+                <td>2025-10-28 09:50</td>
+                <td>TARGET_HIT</td>
+                <td>26009.50</td>
+                <td class="profit">14737.68</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>63</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-29 10:45</td>
+                <td>2025-10-29 10:50</td>
+                <td>TARGET_HIT</td>
+                <td>26036.30</td>
+                <td class="profit">14338.49</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>64</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-29 10:55</td>
+                <td>2025-10-29 11:00</td>
+                <td>TARGET_HIT</td>
+                <td>26041.40</td>
+                <td class="profit">14315.57</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>65</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-29 11:00</td>
+                <td>2025-10-29 11:05</td>
+                <td>TARGET_HIT</td>
+                <td>26032.90</td>
+                <td class="profit">14310.46</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>66</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-30 10:05</td>
+                <td>2025-10-30 10:10</td>
+                <td>TARGET_HIT</td>
+                <td>25946.25</td>
+                <td class="profit">14271.35</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>67</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-30 10:10</td>
+                <td>2025-10-30 10:15</td>
+                <td>TARGET_HIT</td>
+                <td>25959.45</td>
+                <td class="profit">14240.43</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>68</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-30 10:15</td>
+                <td>2025-10-30 10:20</td>
+                <td>TARGET_HIT</td>
+                <td>25929.65</td>
+                <td class="profit">14351.94</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>69</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-31 09:50</td>
+                <td>2025-10-31 09:55</td>
+                <td>TARGET_HIT</td>
+                <td>25923.40</td>
+                <td class="profit">14218.80</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>70</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-31 09:55</td>
+                <td>2025-10-31 10:00</td>
+                <td>TARGET_HIT</td>
+                <td>25924.55</td>
+                <td class="profit">14271.24</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>71</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-10-31 10:10</td>
+                <td>2025-10-31 10:15</td>
+                <td>TARGET_HIT</td>
+                <td>25879.00</td>
+                <td class="profit">14230.91</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>72</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-03 09:35</td>
+                <td>2025-11-03 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>25709.70</td>
+                <td class="profit">15104.13</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>73</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-03 09:40</td>
+                <td>2025-11-03 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>25723.25</td>
+                <td class="profit">14843.24</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>74</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-03 10:00</td>
+                <td>2025-11-03 10:05</td>
+                <td>TARGET_HIT</td>
+                <td>25724.20</td>
+                <td class="profit">15113.40</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>75</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-04 09:25</td>
+                <td>2025-11-04 09:30</td>
+                <td>TARGET_HIT</td>
+                <td>25730.55</td>
+                <td class="profit">15155.98</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>76</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-04 09:40</td>
+                <td>2025-11-04 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>25718.60</td>
+                <td class="profit">15173.99</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>77</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-04 09:55</td>
+                <td>2025-11-04 10:00</td>
+                <td>TARGET_HIT</td>
+                <td>25705.70</td>
+                <td class="profit">15140.05</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>78</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-06 10:00</td>
+                <td>2025-11-06 10:05</td>
+                <td>TARGET_HIT</td>
+                <td>25614.35</td>
+                <td class="profit">14787.55</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>79</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-06 10:50</td>
+                <td>2025-11-06 10:55</td>
+                <td>TARGET_HIT</td>
+                <td>25560.05</td>
+                <td class="profit">14702.36</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>80</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-06 10:55</td>
+                <td>2025-11-06 11:00</td>
+                <td>TARGET_HIT</td>
+                <td>25562.50</td>
+                <td class="profit">14691.14</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>81</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-07 10:05</td>
+                <td>2025-11-07 10:10</td>
+                <td>TARGET_HIT</td>
+                <td>25334.30</td>
+                <td class="profit">14232.08</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>82</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-07 10:10</td>
+                <td>2025-11-07 10:15</td>
+                <td>TARGET_HIT</td>
+                <td>25343.95</td>
+                <td class="profit">14212.71</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>83</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-07 10:15</td>
+                <td>2025-11-07 10:20</td>
+                <td>TARGET_HIT</td>
+                <td>25347.10</td>
+                <td class="profit">14265.23</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>84</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-10 09:25</td>
+                <td>2025-11-10 09:30</td>
+                <td>TARGET_HIT</td>
+                <td>25539.25</td>
+                <td class="profit">14842.24</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>85</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-10 09:40</td>
+                <td>2025-11-10 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>25552.75</td>
+                <td class="profit">14838.04</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>86</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-10 09:55</td>
+                <td>2025-11-10 10:00</td>
+                <td>TARGET_HIT</td>
+                <td>25568.10</td>
+                <td class="profit">14745.69</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>87</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-11 09:40</td>
+                <td>2025-11-11 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>25529.65</td>
+                <td class="profit">14823.43</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>88</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-11 09:55</td>
+                <td>2025-11-11 10:00</td>
+                <td>TARGET_HIT</td>
+                <td>25519.05</td>
+                <td class="profit">14803.99</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>89</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-11 10:00</td>
+                <td>2025-11-11 10:05</td>
+                <td>TARGET_HIT</td>
+                <td>25518.30</td>
+                <td class="profit">14816.24</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>90</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-12 12:00</td>
+                <td>2025-11-12 12:05</td>
+                <td>TARGET_HIT</td>
+                <td>25891.20</td>
+                <td class="profit">14354.53</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>91</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-12 12:05</td>
+                <td>2025-11-12 12:10</td>
+                <td>TARGET_HIT</td>
+                <td>25899.45</td>
+                <td class="profit">14372.45</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>92</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-12 12:10</td>
+                <td>2025-11-12 12:15</td>
+                <td>TARGET_HIT</td>
+                <td>25888.75</td>
+                <td class="profit">14314.29</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>93</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-13 09:55</td>
+                <td>2025-11-13 10:00</td>
+                <td>TARGET_HIT</td>
+                <td>25877.65</td>
+                <td class="profit">14230.10</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>94</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-13 10:00</td>
+                <td>2025-11-13 10:05</td>
+                <td>TARGET_HIT</td>
+                <td>25876.35</td>
+                <td class="profit">14216.41</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>95</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-13 11:40</td>
+                <td>2025-11-13 11:45</td>
+                <td>TARGET_HIT</td>
+                <td>25963.20</td>
+                <td class="profit">14216.76</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>96</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-14 09:30</td>
+                <td>2025-11-14 09:35</td>
+                <td>TARGET_HIT</td>
+                <td>25877.30</td>
+                <td class="profit">14320.28</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>97</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-14 09:35</td>
+                <td>2025-11-14 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>25840.40</td>
+                <td class="profit">14362.44</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>98</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-14 09:40</td>
+                <td>2025-11-14 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>25856.20</td>
+                <td class="profit">14268.81</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>99</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-18 09:45</td>
+                <td>2025-11-18 09:50</td>
+                <td>TARGET_HIT</td>
+                <td>25927.20</td>
+                <td class="profit">14272.83</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>100</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-18 09:50</td>
+                <td>2025-11-18 09:55</td>
+                <td>TARGET_HIT</td>
+                <td>25916.45</td>
+                <td class="profit">14331.03</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>101</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-18 10:00</td>
+                <td>2025-11-18 10:05</td>
+                <td>TARGET_HIT</td>
+                <td>25908.95</td>
+                <td class="profit">14365.28</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>102</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-19 09:35</td>
+                <td>2025-11-19 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>25909.75</td>
+                <td class="profit">14184.76</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>103</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-19 12:40</td>
+                <td>2025-11-19 12:45</td>
+                <td>TARGET_HIT</td>
+                <td>26017.60</td>
+                <td class="profit">14703.74</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>104</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-19 13:35</td>
+                <td>2025-11-19 13:40</td>
+                <td>TARGET_HIT</td>
+                <td>25999.10</td>
+                <td class="profit">14640.44</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>105</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2025-11-20 12:30</td>
+                <td>2025-11-20 12:35</td>
+                <td>TARGET_HIT</td>
+                <td>26164.65</td>
+                <td class="profit">19025.33</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>106</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-20 13:25</td>
+                <td>2025-11-20 13:30</td>
+                <td>TARGET_HIT</td>
+                <td>26203.25</td>
+                <td class="profit">14569.71</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>107</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-20 13:50</td>
+                <td>2025-11-20 13:55</td>
+                <td>TARGET_HIT</td>
+                <td>26224.85</td>
+                <td class="profit">14687.51</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>108</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-21 09:25</td>
+                <td>2025-11-21 09:30</td>
+                <td>TARGET_HIT</td>
+                <td>26158.20</td>
+                <td class="profit">16017.36</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>109</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-21 09:35</td>
+                <td>2025-11-21 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>26147.50</td>
+                <td class="profit">16506.07</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>110</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-21 09:40</td>
+                <td>2025-11-21 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>26131.30</td>
+                <td class="profit">16521.10</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>111</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-24 12:50</td>
+                <td>2025-11-24 12:55</td>
+                <td>TARGET_HIT</td>
+                <td>26074.85</td>
+                <td class="profit">15844.98</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>112</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-24 14:40</td>
+                <td>2025-11-24 14:45</td>
+                <td>TARGET_HIT</td>
+                <td>26025.70</td>
+                <td class="profit">15799.62</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>113</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-24 14:45</td>
+                <td>2025-11-24 14:50</td>
+                <td>TARGET_HIT</td>
+                <td>26029.65</td>
+                <td class="profit">15802.22</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>114</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-25 10:00</td>
+                <td>2025-11-25 10:05</td>
+                <td>TARGET_HIT</td>
+                <td>25989.90</td>
+                <td class="profit">15010.89</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>115</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-25 10:05</td>
+                <td>2025-11-25 10:10</td>
+                <td>TARGET_HIT</td>
+                <td>26005.15</td>
+                <td class="profit">15059.41</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>116</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-25 10:20</td>
+                <td>2025-11-25 10:25</td>
+                <td>TARGET_HIT</td>
+                <td>26015.20</td>
+                <td class="profit">14987.85</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>117</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-26 10:20</td>
+                <td>2025-11-26 10:25</td>
+                <td>TARGET_HIT</td>
+                <td>26077.40</td>
+                <td class="profit">14480.34</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>118</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-26 10:30</td>
+                <td>2025-11-26 10:35</td>
+                <td>TARGET_HIT</td>
+                <td>26077.95</td>
+                <td class="profit">14324.52</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>119</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-26 10:35</td>
+                <td>2025-11-26 10:40</td>
+                <td>TARGET_HIT</td>
+                <td>26088.50</td>
+                <td class="profit">14487.07</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>120</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-27 09:35</td>
+                <td>2025-11-27 09:40</td>
+                <td>TARGET_HIT</td>
+                <td>26249.55</td>
+                <td class="profit">14597.81</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>121</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-27 09:40</td>
+                <td>2025-11-27 09:45</td>
+                <td>TARGET_HIT</td>
+                <td>26236.60</td>
+                <td class="profit">14472.12</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>122</td>
+                <td>range_trading</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>CREDIT_SPREAD</td>
+                <td>2025-11-27 09:50</td>
+                <td>2025-11-27 09:55</td>
+                <td>TARGET_HIT</td>
+                <td>26258.70</td>
+                <td class="profit">14524.74</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>123</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2025-12-04 12:30</td>
+                <td>2025-12-04 12:35</td>
+                <td>TARGET_HIT</td>
+                <td>26025.90</td>
+                <td class="profit">17583.50</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>124</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2025-12-11 12:30</td>
+                <td>2025-12-11 12:35</td>
+                <td>TARGET_HIT</td>
+                <td>25896.20</td>
+                <td class="profit">16723.19</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>125</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2025-12-18 12:30</td>
+                <td>2025-12-18 12:35</td>
+                <td>TARGET_HIT</td>
+                <td>25887.50</td>
+                <td class="profit">14980.54</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>126</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2026-01-01 12:30</td>
+                <td>2026-01-01 12:35</td>
+                <td>TARGET_HIT</td>
+                <td>26154.45</td>
+                <td class="profit">14284.59</td>
+            </tr>
+            
+            <tr class="profit">
+                <td>127</td>
+                <td>expiry_day</td>
+                <td>NIFTY</td>
+                <td>NEUTRAL</td>
+                <td>IRON_BUTTERFLY</td>
+                <td>2026-01-08 12:30</td>
+                <td>2026-01-08 12:35</td>
+                <td>TARGET_HIT</td>
+                <td>25917.90</td>
+                <td class="profit">17065.28</td>
+            </tr>
+            
+            </tbody>
+        </table>
+    </div>
+    
+    <script>
+        const ctx = document.getElementById('equityChart').getContext('2d');
+        const equityData = [200000.0, 216308.87282744, 229906.73407384, 243451.02223114, 257069.79132804, 270610.36178564, 284179.47763804, 297778.45774224005, 315593.65601142007, 329533.01209942007, 343476.34102582006, 357593.8789360201, 371112.84608682006, 384708.8249305701, 398179.3142313701, 411585.3303619201, 425104.6557198701, 438599.40540267015, 451931.47130507015, 465988.9606530701, 480049.25899682014, 494057.68566682015, 507746.96136792016, 521515.81624172017, 535366.4216368202, 549023.3318985202, 562741.5021696702, 576407.1627456702, 590295.4516227702, 604124.5329522701, 617947.3346162701, 632616.8055981701, 647234.7357682701, 661881.27957142, 675528.60060002, 689185.3633573201, 702840.11679132, 720611.57550492, 734393.80510067, 748233.8112866699, 762078.66638042, 776106.6920987699, 790095.61440567, 804001.26698577, 818082.58857377, 832303.21130117, 846440.48970127, 859806.77028717, 873141.9511471699, 886467.5811471699, 903092.5620215499, 918927.0780438299, 934055.0182197699, 950304.3005370699, 965782.0229565899, 982217.81963262, 1001418.78999342, 1016324.26621892, 1031258.00543017, 1046227.35784727, 1060848.53431177, 1075592.39267077, 1090330.07340977, 1104668.56253197, 1118984.13148637, 1133294.59367477, 1147565.94406852, 1161806.37025962, 1176158.31142382, 1190377.11489702, 1204648.35353972, 1218879.2668447199, 1233983.39556902, 1248826.63177402, 1263940.0291738198, 1279096.0042476198, 1294269.9899280197, 1309410.0432092196, 1324197.5911888697, 1338899.9536310197, 1353591.0971310197, 1367823.1722577198, 1382035.8818181697, 1396301.1159938697, 1411143.3608106198, 1425981.4034236197, 1440727.0906176197, 1455550.5171214198, 1470354.5026600698, 1485170.74765567, 1499525.27413887, 1513897.72218212, 1528212.00903087, 1542442.11058762, 1556658.51816222, 1570875.28232222, 1585195.56283462, 1599557.99846782, 1613826.81122202, 1628099.6446188202, 1642430.6702728702, 1656795.9494575702, 1670980.7077575703, 1685684.4440215703, 1700324.8851794703, 1719350.2193266503, 1733919.9321746503, 1748607.4411582502, 1764624.8008104502, 1781130.8734279503, 1797651.9745282503, 1813496.9567262502, 1829296.5779779502, 1845098.7990446002, 1860109.6887706001, 1875169.09649115, 1890156.94858475, 1904637.28504375, 1918961.8001949, 1933448.8664174, 1948046.6733646002, 1962518.7938884, 1977043.5343614002, 1994627.03271906, 2011350.2207555, 2026330.763038, 2040615.35640271, 2057680.63216261];
+        
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: equityData.map((_, i) => i),
+                datasets: [{
+                    label: 'Equity',
+                    data: equityData,
+                    borderColor: '#00d4ff',
+                    backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                    fill: true,
+                    tension: 0.1,
+                    pointRadius: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        grid: {
+                            color: 'rgba(255,255,255,0.1)'
+                        },
+                        ticks: {
+                            color: '#888',
+                            callback: function(value) {
+                                return 'Rs.' + value.toLocaleString();
+                            }
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            color: '#888'
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
+        

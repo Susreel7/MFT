@@ -1,0 +1,130 @@
+# =============================================================================
+# MFT Trading System - Docker Compose Development Overrides
+# =============================================================================
+# This file is automatically loaded with docker-compose.yml in development.
+#
+# Usage:
+#   docker-compose up -d    # Automatically includes this file
+#
+# To exclude this file:
+#   docker-compose -f docker-compose.yml up -d
+# =============================================================================
+
+services:
+
+  # ===========================================================================
+  # API GATEWAY - Development Settings
+  # ===========================================================================
+  traefik:
+    environment:
+      TRAEFIK_LOG_LEVEL: DEBUG
+      TRAEFIK_API_INSECURE: "true"
+
+  # ===========================================================================
+  # DATABASES - Expose ports for local development tools
+  # ===========================================================================
+  postgres-primary:
+    ports:
+      - "5432:5432"
+
+  redis-master:
+    ports:
+      - "6379:6379"
+
+  timescale-primary:
+    ports:
+      - "5434:5432"
+
+  # ===========================================================================
+  # TRADING SERVICES - Development Overrides
+  # ===========================================================================
+  market-data-gateway:
+    environment:
+      LOG_LEVEL: DEBUG
+      OPERATING_MODE: realtime
+      TZ: Asia/Kolkata
+    restart: "no"
+
+  orderbook-service:
+    environment:
+      LOG_LEVEL: DEBUG
+    restart: "no"
+
+  feature-engine:
+    environment:
+      LOG_LEVEL: DEBUG
+    restart: "no"
+
+  prediction-engine:
+    environment:
+      LOG_LEVEL: DEBUG
+      USE_MOCK_MODELS: "true"
+    restart: "no"
+
+  strategy-engine:
+    environment:
+      LOG_LEVEL: DEBUG
+      TRADING_MODE: paper
+    restart: "no"
+
+  risk-engine:
+    environment:
+      LOG_LEVEL: DEBUG
+    restart: "no"
+
+  oms:
+    environment:
+      LOG_LEVEL: DEBUG
+      EXECUTION_MODE: paper
+    restart: "no"
+
+  position-sizing:
+    environment:
+      LOG_LEVEL: DEBUG
+    restart: "no"
+
+  broker-adapter:
+    environment:
+      LOG_LEVEL: DEBUG
+      BROKER_MODE: mock
+    restart: "no"
+
+  backtest:
+    environment:
+      LOG_LEVEL: DEBUG
+    restart: "no"
+
+  external-data:
+    environment:
+      LOG_LEVEL: DEBUG
+      USE_CACHE: "true"
+    restart: "no"
+
+  simulator-engine:
+    environment:
+      LOG_LEVEL: DEBUG
+    restart: "no"
+
+  ml-engine:
+    environment:
+      LOG_LEVEL: DEBUG
+    restart: "no"
+
+  # ===========================================================================
+  # MONITORING - Development Overrides
+  # ===========================================================================
+  prometheus:
+    ports:
+      - "9090:9090"
+
+  grafana:
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+
+  monitoring:
+    environment:
+      LOG_LEVEL: DEBUG
+      TELEGRAM_ENABLED: "false"
+    restart: "no"

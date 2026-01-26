@@ -1,0 +1,3599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MFT Trading Report - 20260114_230032</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0a0a1a;
+            --bg-card: #12122a;
+            --bg-card-hover: #1a1a3a;
+            --accent-green: #00ff88;
+            --accent-red: #ff4466;
+            --accent-blue: #00d4ff;
+            --accent-purple: #a855f7;
+            --accent-yellow: #fbbf24;
+            --text-primary: #f0f0f0;
+            --text-secondary: #8888aa;
+            --border-color: rgba(255,255,255,0.08);
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+        
+        .container { max-width: 1800px; margin: 0 auto; padding: 20px; }
+        
+        /* Header */
+        .header {
+            text-align: center;
+            padding: 40px 0;
+            background: linear-gradient(135deg, var(--bg-card) 0%, #1a1a40 100%);
+            border-radius: 20px;
+            margin-bottom: 30px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .header h1 {
+            font-size: 2.8em;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+        
+        .header-meta {
+            color: var(--text-secondary);
+            font-size: 0.95em;
+        }
+        
+        /* Section headers */
+        .section-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin: 35px 0 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--accent-blue);
+        }
+        
+        .section-header h2 {
+            font-size: 1.4em;
+            font-weight: 600;
+            color: var(--accent-blue);
+        }
+        
+        /* Metrics Grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .metric-card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 24px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+            transition: all 0.3s ease;
+        }
+        
+        .metric-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent-blue);
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.1);
+        }
+        
+        .metric-card h3 {
+            font-size: 0.85em;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .metric-card .value {
+            font-size: 2em;
+            font-weight: 700;
+        }
+        
+        .profit { color: var(--accent-green); }
+        .loss { color: var(--accent-red); }
+        .bullish { color: var(--accent-green); }
+        .bearish { color: var(--accent-red); }
+        .neutral { color: var(--accent-yellow); }
+        
+        /* Charts */
+        .chart-container {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 30px;
+            border: 1px solid var(--border-color);
+        }
+        
+        /* Filters */
+        .filters {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+            background: var(--bg-card);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .filter-group label {
+            color: var(--text-secondary);
+            font-size: 0.9em;
+            font-weight: 500;
+        }
+        
+        .filter-group select, .filter-group input {
+            background: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 0.9em;
+            cursor: pointer;
+            min-width: 150px;
+        }
+        
+        .filter-group select:focus, .filter-group input:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 20px rgba(0, 212, 255, 0.3);
+        }
+        
+        /* Tables */
+        .table-container {
+            overflow-x: auto;
+            background: var(--bg-card);
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88em;
+        }
+        
+        th {
+            background: linear-gradient(135deg, #1a1a40, #252560);
+            color: var(--accent-blue);
+            padding: 15px 12px;
+            text-align: left;
+            font-weight: 600;
+            white-space: nowrap;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        td {
+            padding: 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        tr:hover {
+            background: var(--bg-card-hover);
+        }
+        
+        tr.hidden { display: none; }
+        
+        .entry-reason {
+            max-width: 250px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: var(--text-secondary);
+            font-size: 0.85em;
+        }
+        
+        .legs-cell {
+            max-width: 200px;
+            font-size: 0.8em;
+            color: var(--text-secondary);
+        }
+        
+        .net-pnl {
+            font-weight: 700;
+        }
+        
+        /* Badges */
+        .strategy-badge {
+            background: linear-gradient(135deg, var(--accent-purple), #6366f1);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.78em;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        
+        .exit-badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.78em;
+            font-weight: 600;
+        }
+        
+        .exit-target-hit { background: var(--accent-green); color: #000; }
+        .exit-stop-loss { background: var(--accent-red); color: #fff; }
+        .exit-time-stop { background: var(--accent-yellow); color: #000; }
+        .exit-eod-exit { background: #6366f1; color: #fff; }
+        .exit-breakout-exit { background: #f97316; color: #fff; }
+        .exit-momentum-reversal { background: #ec4899; color: #fff; }
+        .exit-backtest-end { background: #64748b; color: #fff; }
+        
+        /* Stats Summary */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stats-card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .stats-card h3 {
+            color: var(--accent-blue);
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+        
+        /* Options Legend */
+        .legend {
+            display: flex;
+            gap: 25px;
+            justify-content: center;
+            padding: 15px;
+            background: var(--bg-card);
+            border-radius: 12px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9em;
+        }
+        
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header h1 { font-size: 2em; }
+            .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+            .filters { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>MFT NIFTY Options Trading Report</h1>
+            <div class="header-meta">
+                <p>Run ID: 20260114_230032 | Generated: 2026-01-14 23:00:43</p>
+                <p>Initial Capital: Rs.200,000 | Final Capital: Rs.144,115</p>
+            </div>
+        </div>
+        
+        <div class="legend">
+            <div class="legend-item"><div class="legend-color" style="background:var(--accent-green)"></div>CE Bought</div>
+            <div class="legend-item"><div class="legend-color" style="background:#22c55e"></div>CE Sold</div>
+            <div class="legend-item"><div class="legend-color" style="background:var(--accent-blue)"></div>PE Bought</div>
+            <div class="legend-item"><div class="legend-color" style="background:#0ea5e9"></div>PE Sold</div>
+        </div>
+        
+        <div class="section-header"><h2>Performance Summary</h2></div>
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <h3>Total Return</h3>
+                <div class="value loss">
+                    Rs.-55,885
+                </div>
+            </div>
+            <div class="metric-card">
+                <h3>Return %</h3>
+                <div class="value loss">
+                    -27.94%
+                </div>
+            </div>
+            <div class="metric-card">
+                <h3>Win Rate</h3>
+                <div class="value" style="color:var(--accent-red)">
+                    30.1%
+                </div>
+            </div>
+            <div class="metric-card">
+                <h3>Total Trades</h3>
+                <div class="value">133</div>
+            </div>
+            <div class="metric-card">
+                <h3>Profit Factor</h3>
+                <div class="value">0.55</div>
+            </div>
+            <div class="metric-card">
+                <h3>Max Drawdown</h3>
+                <div class="value loss">28.23%</div>
+            </div>
+            <div class="metric-card">
+                <h3>Sharpe Ratio</h3>
+                <div class="value">-4.15</div>
+            </div>
+            <div class="metric-card">
+                <h3>Avg Hold Time</h3>
+                <div class="value">1785m</div>
+            </div>
+            <div class="metric-card">
+                <h3>Avg Win</h3>
+                <div class="value profit">Rs.1,699</div>
+            </div>
+            <div class="metric-card">
+                <h3>Avg Loss</h3>
+                <div class="value loss">Rs.1,332</div>
+            </div>
+            <div class="metric-card">
+                <h3>Total Costs</h3>
+                <div class="value">Rs.21,807</div>
+            </div>
+            <div class="metric-card">
+                <h3>Wins / Losses</h3>
+                <div class="value"><span class="profit">40</span> / <span class="loss">93</span></div>
+            </div>
+        </div>
+        
+        <div class="section-header"><h2>Equity Curve</h2></div>
+        <div class="chart-container">
+            <canvas id="equityChart" height="80"></canvas>
+        </div>
+        
+        <div class="stats-grid">
+            <div class="stats-card">
+                <h3>Strategy Performance</h3>
+                <div class="table-container" style="max-height:400px;overflow-y:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Strategy</th>
+                                <th>Trades</th>
+                                <th>Wins</th>
+                                <th>Losses</th>
+                                <th>Win Rate</th>
+                                <th>Total P&L</th>
+                                <th>Avg P&L</th>
+                                <th>Costs</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            
+            <tr>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>34</td>
+                <td class="profit">34</td>
+                <td class="loss">0</td>
+                <td>100.0%</td>
+                <td class="profit">Rs.54,094.07</td>
+                <td>Rs.1,591.00</td>
+                <td>Rs.5,559.31</td>
+            </tr>
+            
+            <tr>
+                <td><span class="strategy-badge">Iron Condor</span></td>
+                <td>1</td>
+                <td class="profit">1</td>
+                <td class="loss">0</td>
+                <td>100.0%</td>
+                <td class="profit">Rs.1,136.83</td>
+                <td>Rs.1,136.83</td>
+                <td>Rs.322.92</td>
+            </tr>
+            
+            <tr>
+                <td><span class="strategy-badge">Bull Call Spread</span></td>
+                <td>12</td>
+                <td class="profit">1</td>
+                <td class="loss">11</td>
+                <td>8.3%</td>
+                <td class="loss">Rs.-7,624.88</td>
+                <td>Rs.-635.41</td>
+                <td>Rs.1,941.38</td>
+            </tr>
+            
+            <tr>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>25</td>
+                <td class="profit">1</td>
+                <td class="loss">24</td>
+                <td>4.0%</td>
+                <td class="loss">Rs.-11,752.41</td>
+                <td>Rs.-470.10</td>
+                <td>Rs.4,025.66</td>
+            </tr>
+            
+            <tr>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>29</td>
+                <td class="profit">2</td>
+                <td class="loss">27</td>
+                <td>6.9%</td>
+                <td class="loss">Rs.-38,107.17</td>
+                <td>Rs.-1,314.04</td>
+                <td>Rs.4,728.79</td>
+            </tr>
+            
+            <tr>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>32</td>
+                <td class="profit">1</td>
+                <td class="loss">31</td>
+                <td>3.1%</td>
+                <td class="loss">Rs.-53,631.46</td>
+                <td>Rs.-1,675.98</td>
+                <td>Rs.5,228.83</td>
+            </tr>
+            
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div class="stats-card">
+                <h3>Exit Reason Analysis</h3>
+                <div class="table-container" style="max-height:400px;overflow-y:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Exit Reason</th>
+                                <th>Count</th>
+                                <th>Total P&L</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            
+            <tr>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>69</td>
+                <td class="loss">Rs.-86,254.13</td>
+            </tr>
+            
+            <tr>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>40</td>
+                <td class="profit">Rs.67,974.01</td>
+            </tr>
+            
+            <tr>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>21</td>
+                <td class="loss">Rs.-36,523.70</td>
+            </tr>
+            
+            <tr>
+                <td><span class="exit-badge exit-momentum-reversal">MOMENTUM_REVERSAL</span></td>
+                <td>2</td>
+                <td class="loss">Rs.-921.20</td>
+            </tr>
+            
+            <tr>
+                <td><span class="exit-badge exit-backtest-end">BACKTEST_END</span></td>
+                <td>1</td>
+                <td class="loss">Rs.-160.00</td>
+            </tr>
+            
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="section-header"><h2>Trade Log (133 trades)</h2></div>
+        
+        <div class="filters">
+            <div class="filter-group">
+                <label>Strategy:</label>
+                <select id="strategyFilter" onchange="filterTrades()">
+                    <option value="all">All Strategies</option>
+                    <option value="Bear Put Spread">Bear Put Spread</option><option value="Bull Call Spread">Bull Call Spread</option><option value="Iron Condor">Iron Condor</option><option value="Long Straddle">Long Straddle</option><option value="ORB Bearish">ORB Bearish</option><option value="ORB Bullish">ORB Bullish</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Exit:</label>
+                <select id="exitFilter" onchange="filterTrades()">
+                    <option value="all">All Exits</option>
+                    <option value="TARGET_HIT">Target Hit</option>
+                    <option value="STOP_LOSS">Stop Loss</option>
+                    <option value="TIME_STOP">Time Stop</option>
+                    <option value="EOD_EXIT">EOD Exit</option>
+                    <option value="BREAKOUT_EXIT">Breakout Exit</option>
+                    <option value="MOMENTUM_REVERSAL">Momentum Reversal</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>P&L:</label>
+                <select id="pnlFilter" onchange="filterTrades()">
+                    <option value="all">All</option>
+                    <option value="profit">Profit Only</option>
+                    <option value="loss">Loss Only</option>
+                </select>
+            </div>
+            <button class="btn" onclick="resetFilters()">Reset Filters</button>
+        </div>
+        
+        <div class="table-container" style="max-height:600px;overflow-y:auto;">
+            <table id="tradesTable">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Strategy</th>
+                        <th>Structure</th>
+                        <th>Direction</th>
+                        <th>Entry Reason</th>
+                        <th>Entry Time</th>
+                        <th>Exit Time</th>
+                        <th>Exit Reason</th>
+                        <th>Entry Spot</th>
+                        <th>Exit Spot</th>
+                        <th>CE+</th>
+                        <th>CE-</th>
+                        <th>PE+</th>
+                        <th>PE-</th>
+                        <th>Legs</th>
+                        <th>Hold</th>
+                        <th>Gross P&L</th>
+                        <th>Costs</th>
+                        <th>Net P&L</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>1</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25051...</td>
+                <td>2025-07-21 09:45</td>
+                <td>2025-07-22 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25094.75</td>
+                <td>25065.40</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25100, SELL 1L CE25150</td>
+                <td>1395</td>
+                <td class="loss">Rs.-1,116.00</td>
+                <td>Rs.162.23</td>
+                <td class="loss net-pnl">Rs.-1,278.23</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="STOP_LOSS">
+                <td>2</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25064...</td>
+                <td>2025-07-22 09:30</td>
+                <td>2025-07-23 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>25054.00</td>
+                <td>25205.50</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25050, SELL 1L PE25000</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,557.50</td>
+                <td>Rs.163.12</td>
+                <td class="loss net-pnl">Rs.-1,720.62</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="STOP_LOSS">
+                <td>3</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25217...</td>
+                <td>2025-07-23 09:30</td>
+                <td>2025-07-24 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>25224.90</td>
+                <td>25086.65</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25200, SELL 1L CE25250</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,491.25</td>
+                <td>Rs.162.98</td>
+                <td class="loss net-pnl">Rs.-1,654.23</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>4</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0012, RSI=13.1, VIX=10.8...</td>
+                <td>2025-07-24 09:20</td>
+                <td>2025-07-24 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25055.60</td>
+                <td>25057.35</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25050, SELL 1L PE25000</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="STOP_LOSS">
+                <td>5</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 24834...</td>
+                <td>2025-07-25 09:35</td>
+                <td>2025-07-28 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>24849.00</td>
+                <td>24680.05</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24850, SELL 1L CE24900</td>
+                <td>4285</td>
+                <td class="loss">Rs.-1,644.75</td>
+                <td>Rs.163.29</td>
+                <td class="loss net-pnl">Rs.-1,808.04</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>6</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 24685...</td>
+                <td>2025-07-28 09:40</td>
+                <td>2025-07-29 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24679.75</td>
+                <td>24808.45</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24700, SELL 1L PE24650</td>
+                <td>1400</td>
+                <td class="loss">Rs.-1,120.00</td>
+                <td>Rs.162.24</td>
+                <td class="loss net-pnl">Rs.-1,282.24</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bull Call Spread" data-exit="TIME_STOP">
+                <td>7</td>
+                <td><span class="strategy-badge">Bull Call Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom=0.0010, RSI=74.3, VIX=11.6...</td>
+                <td>2025-07-29 09:30</td>
+                <td>2025-07-30 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24817.80</td>
+                <td>24887.45</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24800, SELL 1L CE24850</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>8</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.67, BB_width=0.0101...</td>
+                <td>2025-07-30 09:20</td>
+                <td>2025-07-31 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>24867.75</td>
+                <td>24872.40</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24850, BUY 1L PE24850</td>
+                <td>1420</td>
+                <td class="profit">Rs.1,034.88</td>
+                <td>Rs.162.07</td>
+                <td class="profit net-pnl">Rs.872.81</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>9</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0014, RSI=37.9, VIX=11.5...</td>
+                <td>2025-07-31 09:20</td>
+                <td>2025-07-31 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24836.75</td>
+                <td>24755.30</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24850, SELL 1L PE24800</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>10</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0014, RSI=26.9, VIX=11.5...</td>
+                <td>2025-07-31 09:50</td>
+                <td>2025-08-01 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24755.30</td>
+                <td>24642.70</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24750, SELL 1L PE24700</td>
+                <td>1390</td>
+                <td class="loss">Rs.-1,112.00</td>
+                <td>Rs.162.22</td>
+                <td class="loss net-pnl">Rs.-1,274.22</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="STOP_LOSS">
+                <td>11</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 24610...</td>
+                <td>2025-08-01 09:30</td>
+                <td>2025-08-04 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>24595.85</td>
+                <td>24730.05</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24600, SELL 1L PE24550</td>
+                <td>4290</td>
+                <td class="loss">Rs.-1,471.00</td>
+                <td>Rs.162.94</td>
+                <td class="loss net-pnl">Rs.-1,633.94</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>12</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.65, BB_width=0.0105...</td>
+                <td>2025-08-05 09:20</td>
+                <td>2025-08-06 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>24606.50</td>
+                <td>24567.85</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24600, BUY 1L PE24600</td>
+                <td>1420</td>
+                <td class="profit">Rs.1,289.88</td>
+                <td>Rs.162.58</td>
+                <td class="profit net-pnl">Rs.1,127.30</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>13</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.67, BB_width=0.0061...</td>
+                <td>2025-08-06 09:45</td>
+                <td>2025-08-07 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>24573.95</td>
+                <td>24478.50</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24550, BUY 1L PE24550</td>
+                <td>1395</td>
+                <td class="profit">Rs.1,715.88</td>
+                <td>Rs.163.43</td>
+                <td class="profit net-pnl">Rs.1,552.44</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="STOP_LOSS">
+                <td>14</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 24540...</td>
+                <td>2025-08-07 09:30</td>
+                <td>2025-08-08 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>24568.20</td>
+                <td>24404.55</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24550, SELL 1L CE24600</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,618.25</td>
+                <td>Rs.163.24</td>
+                <td class="loss net-pnl">Rs.-1,781.49</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="STOP_LOSS">
+                <td>15</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 24400...</td>
+                <td>2025-08-08 09:30</td>
+                <td>2025-08-11 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>24396.50</td>
+                <td>24569.05</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24400, SELL 1L PE24350</td>
+                <td>4290</td>
+                <td class="loss">Rs.-1,662.75</td>
+                <td>Rs.163.33</td>
+                <td class="loss net-pnl">Rs.-1,826.08</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bull Call Spread" data-exit="TIME_STOP">
+                <td>16</td>
+                <td><span class="strategy-badge">Bull Call Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom=0.0012, RSI=76.5, VIX=12.2...</td>
+                <td>2025-08-11 09:30</td>
+                <td>2025-08-12 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24586.20</td>
+                <td>24519.30</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24600, SELL 1L CE24650</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>17</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0011, RSI=31.2, VIX=12.3...</td>
+                <td>2025-08-12 09:20</td>
+                <td>2025-08-12 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24492.50</td>
+                <td>24493.80</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24500, SELL 1L PE24450</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>18</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.63, BB_width=0.0069...</td>
+                <td>2025-08-12 09:50</td>
+                <td>2025-08-13 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>24493.80</td>
+                <td>24642.40</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24500, BUY 1L PE24500</td>
+                <td>1390</td>
+                <td class="profit">Rs.2,114.50</td>
+                <td>Rs.164.23</td>
+                <td class="profit net-pnl">Rs.1,950.27</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>19</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 24644...</td>
+                <td>2025-08-13 09:30</td>
+                <td>2025-08-14 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24624.10</td>
+                <td>24629.25</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24600, SELL 1L PE24550</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>20</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.55, BB_width=0.0085...</td>
+                <td>2025-08-14 09:20</td>
+                <td>2025-08-18 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>24652.80</td>
+                <td>24917.90</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24650, BUY 1L PE24650</td>
+                <td>5740</td>
+                <td class="profit">Rs.2,988.25</td>
+                <td>Rs.165.98</td>
+                <td class="profit net-pnl">Rs.2,822.27</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>21</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 24911...</td>
+                <td>2025-08-18 09:30</td>
+                <td>2025-08-19 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24882.85</td>
+                <td>24979.55</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24900, SELL 1L PE24850</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>22</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.51, BB_width=0.0126...</td>
+                <td>2025-08-19 09:30</td>
+                <td>2025-08-20 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>24975.10</td>
+                <td>25065.75</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25000, BUY 1L PE25000</td>
+                <td>1410</td>
+                <td class="profit">Rs.1,679.88</td>
+                <td>Rs.163.36</td>
+                <td class="profit net-pnl">Rs.1,516.52</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>23</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.64, BB_width=0.0093...</td>
+                <td>2025-08-20 09:25</td>
+                <td>2025-08-21 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25074.30</td>
+                <td>25124.50</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25050, BUY 1L PE25050</td>
+                <td>1415</td>
+                <td class="profit">Rs.1,376.50</td>
+                <td>Rs.162.75</td>
+                <td class="profit net-pnl">Rs.1,213.75</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="ORB Bearish" data-exit="TARGET_HIT">
+                <td>24</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25096...</td>
+                <td>2025-08-21 09:30</td>
+                <td>2025-08-22 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25084.65</td>
+                <td>24878.45</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25100, SELL 1L PE25050</td>
+                <td>1410</td>
+                <td class="profit">Rs.2,546.50</td>
+                <td>Rs.165.09</td>
+                <td class="profit net-pnl">Rs.2,381.41</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="STOP_LOSS">
+                <td>25</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 24892...</td>
+                <td>2025-08-22 09:30</td>
+                <td>2025-08-25 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>24870.05</td>
+                <td>24976.15</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24850, SELL 1L PE24800</td>
+                <td>4290</td>
+                <td class="loss">Rs.-1,330.50</td>
+                <td>Rs.162.66</td>
+                <td class="loss net-pnl">Rs.-1,493.16</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>26</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.64, BB_width=0.0117...</td>
+                <td>2025-08-25 09:20</td>
+                <td>2025-08-26 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>24980.40</td>
+                <td>24770.95</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25000, BUY 1L PE25000</td>
+                <td>1420</td>
+                <td class="profit">Rs.2,570.88</td>
+                <td>Rs.165.14</td>
+                <td class="profit net-pnl">Rs.2,405.73</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>27</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0013, RSI=18.3, VIX=12.2...</td>
+                <td>2025-08-26 09:25</td>
+                <td>2025-08-26 09:55</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24758.35</td>
+                <td>24710.70</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24750, SELL 1L PE24700</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>28</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 24757...</td>
+                <td>2025-08-26 09:55</td>
+                <td>2025-08-28 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24710.70</td>
+                <td>24536.75</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24700, SELL 1L PE24650</td>
+                <td>2825</td>
+                <td class="loss">Rs.-2,260.00</td>
+                <td>Rs.164.52</td>
+                <td class="loss net-pnl">Rs.-2,424.52</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>29</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0014, RSI=14.1, VIX=12.3...</td>
+                <td>2025-08-28 09:30</td>
+                <td>2025-08-29 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24493.60</td>
+                <td>24475.60</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24500, SELL 1L PE24450</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>30</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.67, BB_width=0.0109...</td>
+                <td>2025-08-29 09:25</td>
+                <td>2025-09-01 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>24487.10</td>
+                <td>24616.05</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24500, BUY 1L PE24500</td>
+                <td>4295</td>
+                <td class="profit">Rs.1,967.13</td>
+                <td>Rs.163.93</td>
+                <td class="profit net-pnl">Rs.1,803.19</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>31</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.62, BB_width=0.0116...</td>
+                <td>2025-09-02 09:20</td>
+                <td>2025-09-03 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>24563.35</td>
+                <td>24674.35</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24550, BUY 1L PE24550</td>
+                <td>1420</td>
+                <td class="profit">Rs.1,832.50</td>
+                <td>Rs.163.66</td>
+                <td class="profit net-pnl">Rs.1,668.84</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bull Call Spread" data-exit="TIME_STOP">
+                <td>32</td>
+                <td><span class="strategy-badge">Bull Call Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom=0.0017, RSI=83.9, VIX=10.9...</td>
+                <td>2025-09-03 09:30</td>
+                <td>2025-09-04 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24702.80</td>
+                <td>24751.30</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24700, SELL 1L CE24750</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>33</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 24736...</td>
+                <td>2025-09-04 09:40</td>
+                <td>2025-09-05 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24718.50</td>
+                <td>24749.15</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24700, SELL 1L PE24650</td>
+                <td>1400</td>
+                <td class="loss">Rs.-1,120.00</td>
+                <td>Rs.162.24</td>
+                <td class="loss net-pnl">Rs.-1,282.24</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="STOP_LOSS">
+                <td>34</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 24738...</td>
+                <td>2025-09-05 09:30</td>
+                <td>2025-09-08 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>24729.45</td>
+                <td>24879.75</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24750, SELL 1L PE24700</td>
+                <td>4290</td>
+                <td class="loss">Rs.-1,551.50</td>
+                <td>Rs.163.10</td>
+                <td class="loss net-pnl">Rs.-1,714.60</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>35</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 24795...</td>
+                <td>2025-09-08 09:30</td>
+                <td>2025-09-09 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24773.20</td>
+                <td>24872.00</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24750, SELL 1L PE24700</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bull Call Spread" data-exit="TIME_STOP">
+                <td>36</td>
+                <td><span class="strategy-badge">Bull Call Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom=0.0010, RSI=61.2, VIX=10.7...</td>
+                <td>2025-09-09 09:30</td>
+                <td>2025-09-10 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24865.00</td>
+                <td>24944.30</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24850, SELL 1L CE24900</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>37</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.70, BB_width=0.0076...</td>
+                <td>2025-09-10 09:25</td>
+                <td>2025-09-11 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>24940.55</td>
+                <td>25010.15</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24950, BUY 1L PE24950</td>
+                <td>1415</td>
+                <td class="profit">Rs.1,522.00</td>
+                <td>Rs.163.04</td>
+                <td class="profit net-pnl">Rs.1,358.96</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="STOP_LOSS">
+                <td>38</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25109...</td>
+                <td>2025-09-12 09:30</td>
+                <td>2025-09-15 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>25111.15</td>
+                <td>25081.55</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25100, SELL 1L CE25150</td>
+                <td>4290</td>
+                <td class="loss">Rs.-948.00</td>
+                <td>Rs.161.90</td>
+                <td class="loss net-pnl">Rs.-1,109.90</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>39</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.48, BB_width=0.0059...</td>
+                <td>2025-09-15 09:20</td>
+                <td>2025-09-16 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25089.55</td>
+                <td>25206.05</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25100, BUY 1L PE25100</td>
+                <td>1420</td>
+                <td class="profit">Rs.1,873.75</td>
+                <td>Rs.163.75</td>
+                <td class="profit net-pnl">Rs.1,710.00</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>40</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25215...</td>
+                <td>2025-09-16 09:30</td>
+                <td>2025-09-18 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25229.20</td>
+                <td>25341.30</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25250, SELL 1L CE25300</td>
+                <td>2850</td>
+                <td class="loss">Rs.-2,280.00</td>
+                <td>Rs.164.56</td>
+                <td class="loss net-pnl">Rs.-2,444.56</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>41</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25402...</td>
+                <td>2025-09-18 09:30</td>
+                <td>2025-09-19 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25421.50</td>
+                <td>25335.25</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25400, SELL 1L CE25450</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>42</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.62, BB_width=0.0081...</td>
+                <td>2025-09-19 09:25</td>
+                <td>2025-09-22 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25351.60</td>
+                <td>25224.70</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25350, BUY 1L PE25350</td>
+                <td>4295</td>
+                <td class="profit">Rs.1,951.75</td>
+                <td>Rs.163.90</td>
+                <td class="profit net-pnl">Rs.1,787.85</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>43</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0010, RSI=25.8, VIX=10.6...</td>
+                <td>2025-09-22 09:20</td>
+                <td>2025-09-22 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25198.45</td>
+                <td>25209.50</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25200, SELL 1L PE25150</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>44</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25203...</td>
+                <td>2025-09-22 09:50</td>
+                <td>2025-09-23 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25209.50</td>
+                <td>25206.95</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25200, SELL 1L CE25250</td>
+                <td>1390</td>
+                <td class="loss">Rs.-1,112.00</td>
+                <td>Rs.162.22</td>
+                <td class="loss net-pnl">Rs.-1,274.22</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>45</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.67, BB_width=0.0071...</td>
+                <td>2025-09-23 09:25</td>
+                <td>2025-09-24 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25184.15</td>
+                <td>25075.15</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25200, BUY 1L PE25200</td>
+                <td>1415</td>
+                <td class="profit">Rs.1,817.50</td>
+                <td>Rs.163.63</td>
+                <td class="profit net-pnl">Rs.1,653.87</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>46</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0023, RSI=21.5, VIX=10.6...</td>
+                <td>2025-09-24 09:25</td>
+                <td>2025-09-24 09:55</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25041.10</td>
+                <td>25060.90</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25050, SELL 1L PE25000</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>47</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0016, RSI=19.6, VIX=10.8...</td>
+                <td>2025-09-25 09:25</td>
+                <td>2025-09-25 09:55</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24922.15</td>
+                <td>24904.55</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24900, SELL 1L PE24850</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="ORB Bearish" data-exit="TARGET_HIT">
+                <td>48</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 24914...</td>
+                <td>2025-09-25 09:55</td>
+                <td>2025-09-26 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>24904.55</td>
+                <td>24642.90</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24900, SELL 1L PE24850</td>
+                <td>1385</td>
+                <td class="profit">Rs.2,962.37</td>
+                <td>Rs.165.92</td>
+                <td class="profit net-pnl">Rs.2,796.45</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>49</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 24653...</td>
+                <td>2025-09-26 09:50</td>
+                <td>2025-09-29 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24661.25</td>
+                <td>24727.15</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24650, SELL 1L CE24700</td>
+                <td>4270</td>
+                <td class="loss">Rs.-3,416.00</td>
+                <td>Rs.166.83</td>
+                <td class="loss net-pnl">Rs.-3,582.83</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>50</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.49, BB_width=0.0139...</td>
+                <td>2025-09-29 09:20</td>
+                <td>2025-09-30 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>24683.90</td>
+                <td>24619.15</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24700, BUY 1L PE24700</td>
+                <td>1420</td>
+                <td class="profit">Rs.1,485.62</td>
+                <td>Rs.162.97</td>
+                <td class="profit net-pnl">Rs.1,322.65</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="STOP_LOSS">
+                <td>51</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0010, RSI=37.3, VIX=11.1...</td>
+                <td>2025-09-30 09:30</td>
+                <td>2025-10-01 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>24614.85</td>
+                <td>24831.85</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE24600, SELL 1L PE24550</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,885.00</td>
+                <td>Rs.163.77</td>
+                <td class="loss net-pnl">Rs.-2,048.77</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bull Call Spread" data-exit="TIME_STOP">
+                <td>52</td>
+                <td><span class="strategy-badge">Bull Call Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom=0.0018, RSI=59.3, VIX=10.1...</td>
+                <td>2025-10-03 09:20</td>
+                <td>2025-10-03 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>24881.35</td>
+                <td>24896.00</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24900, SELL 1L CE24950</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>53</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.38, BB_width=0.0040...</td>
+                <td>2025-10-03 09:50</td>
+                <td>2025-10-06 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>24896.00</td>
+                <td>25065.00</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE24900, BUY 1L PE24900</td>
+                <td>4270</td>
+                <td class="profit">Rs.2,267.50</td>
+                <td>Rs.164.53</td>
+                <td class="profit net-pnl">Rs.2,102.97</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>54</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25077...</td>
+                <td>2025-10-06 09:30</td>
+                <td>2025-10-07 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25072.40</td>
+                <td>25158.30</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25050, SELL 1L PE25000</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>55</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25135...</td>
+                <td>2025-10-07 09:30</td>
+                <td>2025-10-08 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25123.15</td>
+                <td>25056.30</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25100, SELL 1L PE25050</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>56</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25061...</td>
+                <td>2025-10-08 09:35</td>
+                <td>2025-10-09 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25052.45</td>
+                <td>25129.20</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25050, SELL 1L PE25000</td>
+                <td>1405</td>
+                <td class="loss">Rs.-1,124.00</td>
+                <td>Rs.162.25</td>
+                <td class="loss net-pnl">Rs.-1,286.25</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bull Call Spread" data-exit="TIME_STOP">
+                <td>57</td>
+                <td><span class="strategy-badge">Bull Call Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom=0.0013, RSI=66.9, VIX=10.2...</td>
+                <td>2025-10-09 09:20</td>
+                <td>2025-10-09 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25161.60</td>
+                <td>25181.95</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25150, SELL 1L CE25200</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>58</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25172...</td>
+                <td>2025-10-09 09:50</td>
+                <td>2025-10-10 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25181.95</td>
+                <td>25305.40</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25200, SELL 1L CE25250</td>
+                <td>1390</td>
+                <td class="loss">Rs.-1,112.00</td>
+                <td>Rs.162.22</td>
+                <td class="loss net-pnl">Rs.-1,274.22</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>59</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25289...</td>
+                <td>2025-10-10 09:30</td>
+                <td>2025-10-13 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25279.95</td>
+                <td>25247.30</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25300, SELL 1L PE25250</td>
+                <td>4290</td>
+                <td class="loss">Rs.-3,432.00</td>
+                <td>Rs.166.86</td>
+                <td class="loss net-pnl">Rs.-3,598.86</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>60</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.62, BB_width=0.0065...</td>
+                <td>2025-10-13 09:20</td>
+                <td>2025-10-14 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25253.15</td>
+                <td>25168.90</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25250, BUY 1L PE25250</td>
+                <td>1420</td>
+                <td class="profit">Rs.1,631.88</td>
+                <td>Rs.163.26</td>
+                <td class="profit net-pnl">Rs.1,468.61</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="STOP_LOSS">
+                <td>61</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0011, RSI=23.9, VIX=11.1...</td>
+                <td>2025-10-14 09:30</td>
+                <td>2025-10-15 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>25150.55</td>
+                <td>25331.85</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25150, SELL 1L PE25100</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,706.50</td>
+                <td>Rs.163.41</td>
+                <td class="loss net-pnl">Rs.-1,869.91</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="ORB Bullish" data-exit="TARGET_HIT">
+                <td>62</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25318...</td>
+                <td>2025-10-15 09:40</td>
+                <td>2025-10-16 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25327.95</td>
+                <td>25595.60</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25350, SELL 1L CE25400</td>
+                <td>1400</td>
+                <td class="profit">Rs.3,007.37</td>
+                <td>Rs.166.01</td>
+                <td class="profit net-pnl">Rs.2,841.36</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>63</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25597...</td>
+                <td>2025-10-16 09:35</td>
+                <td>2025-10-17 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25584.55</td>
+                <td>25705.45</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25600, SELL 1L PE25550</td>
+                <td>1405</td>
+                <td class="loss">Rs.-1,124.00</td>
+                <td>Rs.162.25</td>
+                <td class="loss net-pnl">Rs.-1,286.25</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="STOP_LOSS">
+                <td>64</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25722...</td>
+                <td>2025-10-17 09:30</td>
+                <td>2025-10-20 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>25710.65</td>
+                <td>25833.90</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25700, SELL 1L PE25650</td>
+                <td>4290</td>
+                <td class="loss">Rs.-1,416.25</td>
+                <td>Rs.162.83</td>
+                <td class="loss net-pnl">Rs.-1,579.08</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>65</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25837...</td>
+                <td>2025-10-20 09:35</td>
+                <td>2025-10-21 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25850.10</td>
+                <td>25865.95</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25850, SELL 1L CE25900</td>
+                <td>1405</td>
+                <td class="loss">Rs.-1,124.00</td>
+                <td>Rs.162.25</td>
+                <td class="loss net-pnl">Rs.-1,286.25</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bull Call Spread" data-exit="MOMENTUM_REVERSAL">
+                <td>66</td>
+                <td><span class="strategy-badge">Bull Call Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom=0.0011, RSI=78.1, VIX=11.7...</td>
+                <td>2025-10-23 09:20</td>
+                <td>2025-10-23 09:30</td>
+                <td><span class="exit-badge exit-momentum-reversal">MOMENTUM_REVERSAL</span></td>
+                <td>25967.50</td>
+                <td>25907.55</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25950, SELL 1L CE26000</td>
+                <td>10</td>
+                <td class="loss">Rs.-300.00</td>
+                <td>Rs.160.60</td>
+                <td class="loss net-pnl">Rs.-460.60</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>67</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25947...</td>
+                <td>2025-10-23 09:30</td>
+                <td>2025-10-24 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25907.55</td>
+                <td>25759.40</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25900, SELL 1L PE25850</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>68</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25752...</td>
+                <td>2025-10-24 09:30</td>
+                <td>2025-10-27 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25794.05</td>
+                <td>25978.75</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25800, SELL 1L CE25850</td>
+                <td>4290</td>
+                <td class="loss">Rs.-3,432.00</td>
+                <td>Rs.166.86</td>
+                <td class="loss net-pnl">Rs.-3,598.86</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bull Call Spread" data-exit="TIME_STOP">
+                <td>69</td>
+                <td><span class="strategy-badge">Bull Call Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom=0.0015, RSI=80.4, VIX=11.8...</td>
+                <td>2025-10-27 09:35</td>
+                <td>2025-10-28 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25968.90</td>
+                <td>25830.95</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25950, SELL 1L CE26000</td>
+                <td>1405</td>
+                <td class="loss">Rs.-1,124.00</td>
+                <td>Rs.162.25</td>
+                <td class="loss net-pnl">Rs.-1,286.25</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>70</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25869...</td>
+                <td>2025-10-28 09:30</td>
+                <td>2025-10-29 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25920.15</td>
+                <td>26055.50</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25900, SELL 1L CE25950</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>71</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.65, BB_width=0.0134...</td>
+                <td>2025-10-29 09:40</td>
+                <td>2025-10-30 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>26043.55</td>
+                <td>25877.15</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26050, BUY 1L PE26050</td>
+                <td>1400</td>
+                <td class="profit">Rs.2,248.00</td>
+                <td>Rs.164.50</td>
+                <td class="profit net-pnl">Rs.2,083.50</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>72</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0016, RSI=21.6, VIX=12.1...</td>
+                <td>2025-10-30 09:30</td>
+                <td>2025-10-31 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25863.55</td>
+                <td>25781.80</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25850, SELL 1L PE25800</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>73</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0015, RSI=14.3, VIX=12.1...</td>
+                <td>2025-10-31 09:20</td>
+                <td>2025-10-31 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25742.40</td>
+                <td>25728.35</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25750, SELL 1L PE25700</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>74</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.60, BB_width=0.0104...</td>
+                <td>2025-10-31 09:50</td>
+                <td>2025-11-03 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25728.35</td>
+                <td>25774.50</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25750, BUY 1L PE25750</td>
+                <td>4270</td>
+                <td class="profit">Rs.1,346.13</td>
+                <td>Rs.162.69</td>
+                <td class="profit net-pnl">Rs.1,183.43</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>75</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.66, BB_width=0.0033...</td>
+                <td>2025-11-03 09:40</td>
+                <td>2025-11-04 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25765.95</td>
+                <td>25619.35</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25750, BUY 1L PE25750</td>
+                <td>1400</td>
+                <td class="profit">Rs.2,099.50</td>
+                <td>Rs.164.20</td>
+                <td class="profit net-pnl">Rs.1,935.30</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>76</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0010, RSI=15.8, VIX=12.6...</td>
+                <td>2025-11-04 09:20</td>
+                <td>2025-11-04 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25593.25</td>
+                <td>25594.10</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25600, SELL 1L PE25550</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>77</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25592...</td>
+                <td>2025-11-04 09:55</td>
+                <td>2025-11-06 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25586.25</td>
+                <td>25553.85</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25600, SELL 1L PE25550</td>
+                <td>2825</td>
+                <td class="loss">Rs.-2,260.00</td>
+                <td>Rs.164.52</td>
+                <td class="loss net-pnl">Rs.-2,424.52</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>78</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0011, RSI=26.6, VIX=12.5...</td>
+                <td>2025-11-06 09:30</td>
+                <td>2025-11-07 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25515.10</td>
+                <td>25518.80</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25500, SELL 1L PE25450</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="STOP_LOSS">
+                <td>79</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0012, RSI=25.9, VIX=12.6...</td>
+                <td>2025-11-07 09:30</td>
+                <td>2025-11-10 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>25481.65</td>
+                <td>25627.85</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25500, SELL 1L PE25450</td>
+                <td>4290</td>
+                <td class="loss">Rs.-1,531.00</td>
+                <td>Rs.163.06</td>
+                <td class="loss net-pnl">Rs.-1,694.06</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>80</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25602...</td>
+                <td>2025-11-10 09:30</td>
+                <td>2025-11-11 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25590.35</td>
+                <td>25696.70</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25600, SELL 1L PE25550</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Bull Call Spread" data-exit="TARGET_HIT">
+                <td>81</td>
+                <td><span class="strategy-badge">Bull Call Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom=0.0012, RSI=66.7, VIX=12.5...</td>
+                <td>2025-11-11 09:30</td>
+                <td>2025-11-12 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25693.85</td>
+                <td>25894.15</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25700, SELL 1L CE25750</td>
+                <td>1410</td>
+                <td class="profit">Rs.2,502.25</td>
+                <td>Rs.165.00</td>
+                <td class="profit net-pnl">Rs.2,337.25</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>82</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25888...</td>
+                <td>2025-11-12 09:40</td>
+                <td>2025-11-13 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25884.40</td>
+                <td>25915.55</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25900, SELL 1L PE25850</td>
+                <td>1400</td>
+                <td class="loss">Rs.-1,120.00</td>
+                <td>Rs.162.24</td>
+                <td class="loss net-pnl">Rs.-1,282.24</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>83</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.58, BB_width=0.0108...</td>
+                <td>2025-11-13 09:20</td>
+                <td>2025-11-14 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25899.65</td>
+                <td>25783.10</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25900, BUY 1L PE25900</td>
+                <td>1420</td>
+                <td class="profit">Rs.1,874.13</td>
+                <td>Rs.163.75</td>
+                <td class="profit net-pnl">Rs.1,710.38</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="MOMENTUM_REVERSAL">
+                <td>84</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0011, RSI=14.9, VIX=12.1...</td>
+                <td>2025-11-14 09:25</td>
+                <td>2025-11-14 09:30</td>
+                <td><span class="exit-badge exit-momentum-reversal">MOMENTUM_REVERSAL</span></td>
+                <td>25766.30</td>
+                <td>25886.25</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25750, SELL 1L PE25700</td>
+                <td>5</td>
+                <td class="loss">Rs.-300.00</td>
+                <td>Rs.160.60</td>
+                <td class="loss net-pnl">Rs.-460.60</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>85</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25778...</td>
+                <td>2025-11-14 09:30</td>
+                <td>2025-11-18 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25886.25</td>
+                <td>25962.80</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25900, SELL 1L CE25950</td>
+                <td>5730</td>
+                <td class="loss">Rs.-4,584.00</td>
+                <td>Rs.169.17</td>
+                <td class="loss net-pnl">Rs.-4,753.17</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>86</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25937...</td>
+                <td>2025-11-18 09:30</td>
+                <td>2025-11-19 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25923.20</td>
+                <td>26042.30</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25900, SELL 1L PE25850</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="STOP_LOSS">
+                <td>87</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 26053...</td>
+                <td>2025-11-19 09:50</td>
+                <td>2025-11-20 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>26047.25</td>
+                <td>26205.80</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE26050, SELL 1L PE26000</td>
+                <td>1390</td>
+                <td class="loss">Rs.-1,592.75</td>
+                <td>Rs.163.19</td>
+                <td class="loss net-pnl">Rs.-1,755.94</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>88</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 26191...</td>
+                <td>2025-11-20 09:30</td>
+                <td>2025-11-21 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>26187.20</td>
+                <td>26150.60</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE26200, SELL 1L PE26150</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>89</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0022, RSI=25.1, VIX=13.7...</td>
+                <td>2025-11-21 09:20</td>
+                <td>2025-11-21 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>26092.55</td>
+                <td>26055.75</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE26100, SELL 1L PE26050</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>90</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.49, BB_width=0.0087...</td>
+                <td>2025-11-21 09:50</td>
+                <td>2025-11-24 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>26055.75</td>
+                <td>26026.15</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26050, BUY 1L PE26050</td>
+                <td>4270</td>
+                <td class="profit">Rs.1,222.00</td>
+                <td>Rs.162.44</td>
+                <td class="profit net-pnl">Rs.1,059.56</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Iron Condor" data-exit="TARGET_HIT">
+                <td>91</td>
+                <td><span class="strategy-badge">Iron Condor</span></td>
+                <td>IRON_CONDOR</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Range-bound: mom5=0.0002, range=0.0009, VIX=13.2...</td>
+                <td>2025-11-24 09:20</td>
+                <td>2025-11-25 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>26019.75</td>
+                <td>25958.45</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">SELL 1L CE26100, BUY 1L CE26150, SELL 1L PE25900, BUY 1L PE25850</td>
+                <td>1420</td>
+                <td class="profit">Rs.1,459.75</td>
+                <td>Rs.322.92</td>
+                <td class="profit net-pnl">Rs.1,136.83</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>92</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0014, RSI=28.1, VIX=12.2...</td>
+                <td>2025-11-25 09:20</td>
+                <td>2025-11-25 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25921.70</td>
+                <td>25873.50</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25900, SELL 1L PE25850</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="STOP_LOSS">
+                <td>93</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25898...</td>
+                <td>2025-11-25 09:50</td>
+                <td>2025-11-26 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>25873.50</td>
+                <td>26180.90</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25850, SELL 1L PE25800</td>
+                <td>1390</td>
+                <td class="loss">Rs.-2,337.00</td>
+                <td>Rs.164.67</td>
+                <td class="loss net-pnl">Rs.-2,501.67</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>94</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 26197...</td>
+                <td>2025-11-26 09:30</td>
+                <td>2025-11-27 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>26199.40</td>
+                <td>26205.40</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26200, SELL 1L CE26250</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>95</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0010, RSI=46.2, VIX=11.8...</td>
+                <td>2025-11-27 09:20</td>
+                <td>2025-11-27 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>26177.90</td>
+                <td>26220.55</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE26200, SELL 1L PE26150</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>96</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.47, BB_width=0.0021...</td>
+                <td>2025-11-27 09:50</td>
+                <td>2025-11-28 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>26220.55</td>
+                <td>26211.05</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26200, BUY 1L PE26200</td>
+                <td>1390</td>
+                <td class="profit">Rs.1,071.25</td>
+                <td>Rs.162.14</td>
+                <td class="profit net-pnl">Rs.909.11</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>97</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.61, BB_width=0.0017...</td>
+                <td>2025-11-28 09:40</td>
+                <td>2025-12-01 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>26197.55</td>
+                <td>26196.95</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26200, BUY 1L PE26200</td>
+                <td>4280</td>
+                <td class="profit">Rs.1,004.50</td>
+                <td>Rs.162.01</td>
+                <td class="profit net-pnl">Rs.842.49</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>98</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0022, RSI=13.8, VIX=11.6...</td>
+                <td>2025-12-01 09:20</td>
+                <td>2025-12-01 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>26139.10</td>
+                <td>26181.00</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE26150, SELL 1L PE26100</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>99</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 26148...</td>
+                <td>2025-12-01 09:50</td>
+                <td>2025-12-02 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>26181.00</td>
+                <td>26038.20</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26200, SELL 1L CE26250</td>
+                <td>1390</td>
+                <td class="loss">Rs.-1,112.00</td>
+                <td>Rs.162.22</td>
+                <td class="loss net-pnl">Rs.-1,274.22</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>100</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0010, RSI=20.1, VIX=11.3...</td>
+                <td>2025-12-02 09:20</td>
+                <td>2025-12-02 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>26011.60</td>
+                <td>26050.90</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE26000, SELL 1L PE25950</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>101</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 26014...</td>
+                <td>2025-12-02 09:50</td>
+                <td>2025-12-03 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>26050.90</td>
+                <td>25930.40</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26050, SELL 1L CE26100</td>
+                <td>1390</td>
+                <td class="loss">Rs.-1,112.00</td>
+                <td>Rs.162.22</td>
+                <td class="loss net-pnl">Rs.-1,274.22</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>102</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25976...</td>
+                <td>2025-12-03 09:35</td>
+                <td>2025-12-04 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25989.95</td>
+                <td>26008.95</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26000, SELL 1L CE26050</td>
+                <td>1405</td>
+                <td class="loss">Rs.-1,124.00</td>
+                <td>Rs.162.25</td>
+                <td class="loss net-pnl">Rs.-1,286.25</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bull Call Spread" data-exit="TIME_STOP">
+                <td>103</td>
+                <td><span class="strategy-badge">Bull Call Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom=0.0011, RSI=82.5, VIX=10.9...</td>
+                <td>2025-12-04 09:25</td>
+                <td>2025-12-04 09:55</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>26042.25</td>
+                <td>26017.10</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26050, SELL 1L CE26100</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>104</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.68, BB_width=0.0040...</td>
+                <td>2025-12-04 09:55</td>
+                <td>2025-12-05 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>26017.10</td>
+                <td>26151.65</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26000, BUY 1L PE26000</td>
+                <td>1385</td>
+                <td class="profit">Rs.2,009.13</td>
+                <td>Rs.164.02</td>
+                <td class="profit net-pnl">Rs.1,845.11</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bull Call Spread" data-exit="STOP_LOSS">
+                <td>105</td>
+                <td><span class="strategy-badge">Bull Call Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom=0.0015, RSI=81.8, VIX=10.3...</td>
+                <td>2025-12-05 09:30</td>
+                <td>2025-12-08 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>26186.90</td>
+                <td>25916.15</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26200, SELL 1L CE26250</td>
+                <td>4290</td>
+                <td class="loss">Rs.-2,153.75</td>
+                <td>Rs.164.31</td>
+                <td class="loss net-pnl">Rs.-2,318.06</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="STOP_LOSS">
+                <td>106</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25956...</td>
+                <td>2025-12-08 09:30</td>
+                <td>2025-12-09 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>25970.80</td>
+                <td>25817.90</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25950, SELL 1L CE26000</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,564.50</td>
+                <td>Rs.163.13</td>
+                <td class="loss net-pnl">Rs.-1,727.63</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>107</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.69, BB_width=0.0093...</td>
+                <td>2025-12-09 09:35</td>
+                <td>2025-12-10 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25833.25</td>
+                <td>25786.85</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25850, BUY 1L PE25850</td>
+                <td>1405</td>
+                <td class="profit">Rs.1,348.00</td>
+                <td>Rs.162.70</td>
+                <td class="profit net-pnl">Rs.1,185.30</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="TIME_STOP">
+                <td>108</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0015, RSI=26.5, VIX=10.8...</td>
+                <td>2025-12-10 09:20</td>
+                <td>2025-12-10 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25747.30</td>
+                <td>25751.10</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25750, SELL 1L PE25700</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>109</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25879...</td>
+                <td>2025-12-11 09:30</td>
+                <td>2025-12-12 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25899.60</td>
+                <td>26037.35</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25900, SELL 1L CE25950</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>110</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.65, BB_width=0.0130...</td>
+                <td>2025-12-12 09:25</td>
+                <td>2025-12-15 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>26026.95</td>
+                <td>26015.05</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26050, BUY 1L PE26050</td>
+                <td>4295</td>
+                <td class="profit">Rs.1,089.25</td>
+                <td>Rs.162.18</td>
+                <td class="profit net-pnl">Rs.927.07</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>111</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.56, BB_width=0.0075...</td>
+                <td>2025-12-15 09:20</td>
+                <td>2025-12-16 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>26034.35</td>
+                <td>25850.65</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26050, BUY 1L PE26050</td>
+                <td>1420</td>
+                <td class="profit">Rs.2,377.75</td>
+                <td>Rs.164.76</td>
+                <td class="profit net-pnl">Rs.2,212.99</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>112</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 25879...</td>
+                <td>2025-12-16 09:30</td>
+                <td>2025-12-17 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25874.60</td>
+                <td>25811.10</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25850, SELL 1L PE25800</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>113</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25816...</td>
+                <td>2025-12-17 09:30</td>
+                <td>2025-12-18 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25825.00</td>
+                <td>25808.90</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25800, SELL 1L CE25850</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>114</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.65, BB_width=0.0030...</td>
+                <td>2025-12-18 09:20</td>
+                <td>2025-12-19 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25789.65</td>
+                <td>25967.50</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25800, BUY 1L PE25800</td>
+                <td>1420</td>
+                <td class="profit">Rs.2,333.87</td>
+                <td>Rs.164.67</td>
+                <td class="profit net-pnl">Rs.2,169.21</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>115</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25970...</td>
+                <td>2025-12-19 09:35</td>
+                <td>2025-12-22 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25971.85</td>
+                <td>26163.35</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25950, SELL 1L CE26000</td>
+                <td>4285</td>
+                <td class="loss">Rs.-3,428.00</td>
+                <td>Rs.166.86</td>
+                <td class="loss net-pnl">Rs.-3,594.86</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>116</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 26166...</td>
+                <td>2025-12-22 09:30</td>
+                <td>2025-12-23 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>26176.70</td>
+                <td>26198.00</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26200, SELL 1L CE26250</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>117</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.58, BB_width=0.0114...</td>
+                <td>2025-12-23 09:20</td>
+                <td>2025-12-24 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>26182.40</td>
+                <td>26136.55</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26200, BUY 1L PE26200</td>
+                <td>1420</td>
+                <td class="profit">Rs.1,343.88</td>
+                <td>Rs.162.69</td>
+                <td class="profit net-pnl">Rs.1,181.19</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="STOP_LOSS">
+                <td>118</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 26150...</td>
+                <td>2025-12-24 09:30</td>
+                <td>2025-12-26 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>26152.50</td>
+                <td>26017.90</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26150, SELL 1L CE26200</td>
+                <td>2850</td>
+                <td class="loss">Rs.-1,473.00</td>
+                <td>Rs.162.95</td>
+                <td class="loss net-pnl">Rs.-1,635.95</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="STOP_LOSS">
+                <td>119</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 26040...</td>
+                <td>2025-12-26 09:35</td>
+                <td>2025-12-29 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>26046.00</td>
+                <td>25956.05</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26050, SELL 1L CE26100</td>
+                <td>4285</td>
+                <td class="loss">Rs.-1,249.75</td>
+                <td>Rs.162.50</td>
+                <td class="loss net-pnl">Rs.-1,412.25</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>120</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.69, BB_width=0.0095...</td>
+                <td>2025-12-29 09:20</td>
+                <td>2025-12-30 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25931.35</td>
+                <td>25937.20</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25950, BUY 1L PE25950</td>
+                <td>1420</td>
+                <td class="profit">Rs.1,043.88</td>
+                <td>Rs.162.09</td>
+                <td class="profit net-pnl">Rs.881.79</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>121</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25951...</td>
+                <td>2025-12-30 09:55</td>
+                <td>2025-12-31 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25970.55</td>
+                <td>26158.70</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25950, SELL 1L CE26000</td>
+                <td>1385</td>
+                <td class="loss">Rs.-1,108.00</td>
+                <td>Rs.162.22</td>
+                <td class="loss net-pnl">Rs.-1,270.22</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bearish" data-exit="TIME_STOP">
+                <td>122</td>
+                <td><span class="strategy-badge">ORB Bearish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">ORB breakdown below 26170...</td>
+                <td>2025-12-31 09:30</td>
+                <td>2026-01-01 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>26134.25</td>
+                <td>26162.50</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE26150, SELL 1L PE26100</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>123</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.40, BB_width=0.0114...</td>
+                <td>2026-01-01 09:20</td>
+                <td>2026-01-02 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>26155.40</td>
+                <td>26285.65</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26150, BUY 1L PE26150</td>
+                <td>1420</td>
+                <td class="profit">Rs.1,976.88</td>
+                <td>Rs.163.95</td>
+                <td class="profit net-pnl">Rs.1,812.92</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="STOP_LOSS">
+                <td>124</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 26296...</td>
+                <td>2026-01-02 09:30</td>
+                <td>2026-01-05 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>26313.10</td>
+                <td>26246.50</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26300, SELL 1L CE26350</td>
+                <td>4290</td>
+                <td class="loss">Rs.-1,133.00</td>
+                <td>Rs.162.27</td>
+                <td class="loss net-pnl">Rs.-1,295.27</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>125</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.70, BB_width=0.0092...</td>
+                <td>2026-01-05 09:20</td>
+                <td>2026-01-06 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>26273.50</td>
+                <td>26144.50</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26250, BUY 1L PE26250</td>
+                <td>1420</td>
+                <td class="profit">Rs.1,967.50</td>
+                <td>Rs.163.94</td>
+                <td class="profit net-pnl">Rs.1,803.57</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>126</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 26165...</td>
+                <td>2026-01-06 09:30</td>
+                <td>2026-01-07 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>26178.50</td>
+                <td>26087.20</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26200, SELL 1L CE26250</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,128.00</td>
+                <td>Rs.162.26</td>
+                <td class="loss net-pnl">Rs.-1,290.26</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="STOP_LOSS">
+                <td>127</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 26121...</td>
+                <td>2026-01-07 09:30</td>
+                <td>2026-01-08 09:00</td>
+                <td><span class="exit-badge exit-stop-loss">STOP_LOSS</span></td>
+                <td>26128.40</td>
+                <td>25932.50</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE26150, SELL 1L CE26200</td>
+                <td>1410</td>
+                <td class="loss">Rs.-1,779.50</td>
+                <td>Rs.163.56</td>
+                <td class="loss net-pnl">Rs.-1,943.06</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Bear Put Spread" data-exit="TARGET_HIT">
+                <td>128</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0023, RSI=12.7, VIX=10.6...</td>
+                <td>2026-01-08 09:30</td>
+                <td>2026-01-09 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25868.15</td>
+                <td>25661.25</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25850, SELL 1L PE25800</td>
+                <td>1410</td>
+                <td class="profit">Rs.2,551.75</td>
+                <td>Rs.165.10</td>
+                <td class="profit net-pnl">Rs.2,386.65</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>129</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25684...</td>
+                <td>2026-01-09 09:35</td>
+                <td>2026-01-12 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25688.75</td>
+                <td>25733.00</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25700, SELL 1L CE25750</td>
+                <td>4285</td>
+                <td class="loss">Rs.-3,428.00</td>
+                <td>Rs.166.86</td>
+                <td class="loss net-pnl">Rs.-3,594.86</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bull Call Spread" data-exit="TIME_STOP">
+                <td>130</td>
+                <td><span class="strategy-badge">Bull Call Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">Bullish momentum: mom=0.0021, RSI=89.5, VIX=11.4...</td>
+                <td>2026-01-12 09:20</td>
+                <td>2026-01-12 09:50</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25787.85</td>
+                <td>25797.25</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25800, SELL 1L CE25850</td>
+                <td>30</td>
+                <td class="loss">Rs.-24.00</td>
+                <td>Rs.160.05</td>
+                <td class="loss net-pnl">Rs.-184.05</td>
+            </tr>
+            
+            <tr class="trade-row profit" data-strategy="Long Straddle" data-exit="TARGET_HIT">
+                <td>131</td>
+                <td><span class="strategy-badge">Long Straddle</span></td>
+                <td>LONG_STRADDLE</td>
+                <td class="neutral">NEUTRAL</td>
+                <td class="entry-reason">Volatility squeeze: ATR_comp=0.61, BB_width=0.0077...</td>
+                <td>2026-01-12 09:50</td>
+                <td>2026-01-13 09:00</td>
+                <td><span class="exit-badge exit-target-hit">TARGET_HIT</span></td>
+                <td>25797.25</td>
+                <td>25640.25</td>
+                <td>1</td>
+                <td>0</td>
+                <td>1</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25800, BUY 1L PE25800</td>
+                <td>1390</td>
+                <td class="profit">Rs.2,177.50</td>
+                <td>Rs.164.35</td>
+                <td class="profit net-pnl">Rs.2,013.14</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="ORB Bullish" data-exit="TIME_STOP">
+                <td>132</td>
+                <td><span class="strategy-badge">ORB Bullish</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bullish">BULLISH</td>
+                <td class="entry-reason">ORB breakout above 25726...</td>
+                <td>2026-01-13 09:35</td>
+                <td>2026-01-14 09:00</td>
+                <td><span class="exit-badge exit-time-stop">TIME_STOP</span></td>
+                <td>25746.95</td>
+                <td>25636.40</td>
+                <td>1</td>
+                <td>1</td>
+                <td>0</td>
+                <td>0</td>
+                <td class="legs-cell">BUY 1L CE25750, SELL 1L CE25800</td>
+                <td>1405</td>
+                <td class="loss">Rs.-1,124.00</td>
+                <td>Rs.162.25</td>
+                <td class="loss net-pnl">Rs.-1,286.25</td>
+            </tr>
+            
+            <tr class="trade-row loss" data-strategy="Bear Put Spread" data-exit="BACKTEST_END">
+                <td>133</td>
+                <td><span class="strategy-badge">Bear Put Spread</span></td>
+                <td>DEBIT_SPREAD</td>
+                <td class="bearish">BEARISH</td>
+                <td class="entry-reason">Bearish momentum: mom=-0.0017, RSI=40.4, VIX=11.3...</td>
+                <td>2026-01-14 09:40</td>
+                <td>2026-01-14 09:55</td>
+                <td><span class="exit-badge exit-backtest-end">BACKTEST_END</span></td>
+                <td>25652.85</td>
+                <td>25669.10</td>
+                <td>0</td>
+                <td>0</td>
+                <td>1</td>
+                <td>1</td>
+                <td class="legs-cell">BUY 1L PE25650, SELL 1L PE25600</td>
+                <td>15</td>
+                <td class="loss">Rs.0.00</td>
+                <td>Rs.160.00</td>
+                <td class="loss net-pnl">Rs.-160.00</td>
+            </tr>
+            
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <script>
+        // Equity Chart
+        const ctx = document.getElementById('equityChart').getContext('2d');
+        const equityData = [200000.0, 200000.0, 200000.0, 198721.768, 198721.768, 198721.768, 198721.768, 198721.768, 198721.768, 198721.768, 198721.768, 198721.768, 198721.768, 198721.768, 198721.768, 197001.15300000002, 197001.15300000002, 197001.15300000002, 197001.15300000002, 197001.15300000002, 197001.15300000002, 197001.15300000002, 197001.15300000002, 197001.15300000002, 197001.15300000002, 197001.15300000002, 197001.15300000002, 195346.9205, 195346.9205, 195346.9205, 195346.9205, 195346.9205, 195346.9205, 195346.9205, 195346.9205, 195346.9205, 195346.9205, 195162.8725, 195162.8725, 195162.8725, 195162.8725, 195162.8725, 195162.8725, 195162.8725, 195162.8725, 195162.8725, 195162.8725, 195162.8725, 195162.8725, 195162.8725, 195162.8725, 193354.83299999998, 193354.83299999998, 193354.83299999998, 193354.83299999998, 193354.83299999998, 193354.83299999998, 193354.83299999998, 193354.83299999998, 193354.83299999998, 193354.83299999998, 193354.83299999998, 193354.83299999998, 192072.593, 192072.593, 192072.593, 192072.593, 192072.593, 192072.593, 192072.593, 192072.593, 192072.593, 192072.593, 192072.593, 192072.593, 190782.337, 190782.337, 190782.337, 190782.337, 190782.337, 190782.337, 190782.337, 190782.337, 190782.337, 190782.337, 190782.337, 190782.337, 191655.14225, 191655.14225, 191655.14225, 191655.14225, 191655.14225, 191655.14225, 191655.14225, 191655.14225, 191655.14225, 191655.14225, 191471.09425, 191471.09425, 190196.87025, 190196.87025, 190196.87025, 190196.87025, 190196.87025, 190196.87025, 190196.87025, 190196.87025, 190196.87025, 190196.87025, 190196.87025, 190196.87025, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 188562.92825, 189690.22350000002, 189690.22350000002, 189690.22350000002, 189690.22350000002, 189690.22350000002, 189690.22350000002, 189690.22350000002, 189690.22350000002, 189690.22350000002, 189690.22350000002, 189690.22350000002, 189690.22350000002, 191242.66675000003, 191242.66675000003, 191242.66675000003, 191242.66675000003, 191242.66675000003, 191242.66675000003, 191242.66675000003, 191242.66675000003, 191242.66675000003, 191242.66675000003, 191242.66675000003, 191242.66675000003, 189461.18025000003, 189461.18025000003, 189461.18025000003, 189461.18025000003, 189461.18025000003, 189461.18025000003, 189461.18025000003, 189461.18025000003, 189461.18025000003, 189461.18025000003, 189461.18025000003, 189461.18025000003, 187635.10475000003, 187635.10475000003, 187635.10475000003, 187635.10475000003, 187635.10475000003, 187635.10475000003, 187635.10475000003, 187635.10475000003, 187635.10475000003, 187635.10475000003, 187635.10475000003, 187635.10475000003, 186344.84875000003, 186344.84875000003, 186344.84875000003, 186344.84875000003, 186344.84875000003, 186344.84875000003, 186344.84875000003, 186344.84875000003, 186344.84875000003, 186344.84875000003, 186160.80075000002, 186160.80075000002, 188111.07175000003, 188111.07175000003, 188111.07175000003, 188111.07175000003, 188111.07175000003, 188111.07175000003, 188111.07175000003, 188111.07175000003, 188111.07175000003, 188111.07175000003, 188111.07175000003, 188111.07175000003, 186820.81575000004, 186820.81575000004, 186820.81575000004, 186820.81575000004, 186820.81575000004, 186820.81575000004, 186820.81575000004, 186820.81575000004, 186820.81575000004, 186820.81575000004, 186820.81575000004, 186820.81575000004, 189643.08925000005, 189643.08925000005, 189643.08925000005, 189643.08925000005, 189643.08925000005, 189643.08925000005, 189643.08925000005, 189643.08925000005, 189643.08925000005, 189643.08925000005, 189643.08925000005, 189643.08925000005, 188352.83325000005, 188352.83325000005, 188352.83325000005, 188352.83325000005, 188352.83325000005, 188352.83325000005, 188352.83325000005, 188352.83325000005, 188352.83325000005, 188352.83325000005, 188352.83325000005, 188352.83325000005, 189869.34850000005, 189869.34850000005, 189869.34850000005, 189869.34850000005, 189869.34850000005, 189869.34850000005, 189869.34850000005, 189869.34850000005, 189869.34850000005, 189869.34850000005, 189869.34850000005, 189869.34850000005, 191083.09550000005, 191083.09550000005, 191083.09550000005, 191083.09550000005, 191083.09550000005, 191083.09550000005, 191083.09550000005, 191083.09550000005, 191083.09550000005, 191083.09550000005, 191083.09550000005, 191083.09550000005, 193464.50250000006, 193464.50250000006, 193464.50250000006, 193464.50250000006, 193464.50250000006, 193464.50250000006, 193464.50250000006, 193464.50250000006, 193464.50250000006, 193464.50250000006, 193464.50250000006, 193464.50250000006, 191971.34150000004, 191971.34150000004, 191971.34150000004, 191971.34150000004, 191971.34150000004, 191971.34150000004, 191971.34150000004, 191971.34150000004, 191971.34150000004, 191971.34150000004, 191971.34150000004, 191971.34150000004, 194377.07475000006, 194377.07475000006, 194377.07475000006, 194377.07475000006, 194377.07475000006, 194377.07475000006, 194377.07475000006, 194377.07475000006, 194377.07475000006, 194377.07475000006, 194377.07475000006, 194193.02675000005, 191768.50675000006, 191768.50675000006, 191768.50675000006, 191768.50675000006, 191768.50675000006, 191768.50675000006, 191768.50675000006, 191768.50675000006, 191768.50675000006, 191768.50675000006, 191768.50675000006, 191768.50675000006, 190478.25075000006, 190478.25075000006, 190478.25075000006, 190478.25075000006, 190478.25075000006, 190478.25075000006, 190478.25075000006, 190478.25075000006, 190478.25075000006, 190478.25075000006, 190478.25075000006, 190478.25075000006, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 192281.44150000007, 193950.27650000007, 193950.27650000007, 193950.27650000007, 193950.27650000007, 193950.27650000007, 193950.27650000007, 193950.27650000007, 193950.27650000007, 193950.27650000007, 193950.27650000007, 193950.27650000007, 193950.27650000007, 192660.02050000007, 192660.02050000007, 192660.02050000007, 192660.02050000007, 192660.02050000007, 192660.02050000007, 192660.02050000007, 192660.02050000007, 192660.02050000007, 192660.02050000007, 192660.02050000007, 192660.02050000007, 191377.78050000008, 191377.78050000008, 191377.78050000008, 191377.78050000008, 191377.78050000008, 191377.78050000008, 191377.78050000008, 191377.78050000008, 191377.78050000008, 191377.78050000008, 191377.78050000008, 191377.78050000008, 189663.17750000008, 189663.17750000008, 189663.17750000008, 189663.17750000008, 189663.17750000008, 189663.17750000008, 189663.17750000008, 189663.17750000008, 189663.17750000008, 189663.17750000008, 189663.17750000008, 189663.17750000008, 188372.92150000008, 188372.92150000008, 188372.92150000008, 188372.92150000008, 188372.92150000008, 188372.92150000008, 188372.92150000008, 188372.92150000008, 188372.92150000008, 188372.92150000008, 188372.92150000008, 188372.92150000008, 187082.6655000001, 187082.6655000001, 187082.6655000001, 187082.6655000001, 187082.6655000001, 187082.6655000001, 187082.6655000001, 187082.6655000001, 187082.6655000001, 187082.6655000001, 187082.6655000001, 187082.6655000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 188441.6215000001, 187331.7255000001, 187331.7255000001, 187331.7255000001, 187331.7255000001, 187331.7255000001, 187331.7255000001, 187331.7255000001, 187331.7255000001, 187331.7255000001, 187331.7255000001, 187331.7255000001, 187331.7255000001, 189041.7280000001, 189041.7280000001, 189041.7280000001, 189041.7280000001, 189041.7280000001, 189041.7280000001, 189041.7280000001, 189041.7280000001, 189041.7280000001, 189041.7280000001, 189041.7280000001, 189041.7280000001, 186597.1680000001, 186597.1680000001, 186597.1680000001, 186597.1680000001, 186597.1680000001, 186597.1680000001, 186597.1680000001, 186597.1680000001, 186597.1680000001, 186597.1680000001, 186597.1680000001, 186597.1680000001, 185306.9120000001, 185306.9120000001, 185306.9120000001, 185306.9120000001, 185306.9120000001, 185306.9120000001, 185306.9120000001, 185306.9120000001, 185306.9120000001, 185306.9120000001, 185306.9120000001, 185306.9120000001, 187094.75850000008, 187094.75850000008, 187094.75850000008, 187094.75850000008, 187094.75850000008, 187094.75850000008, 187094.75850000008, 187094.75850000008, 187094.75850000008, 187094.75850000008, 186910.71050000007, 186910.71050000007, 185636.4865000001, 185636.4865000001, 185636.4865000001, 185636.4865000001, 185636.4865000001, 185636.4865000001, 185636.4865000001, 185636.4865000001, 185636.4865000001, 185636.4865000001, 185636.4865000001, 185636.4865000001, 187290.35150000008, 187290.35150000008, 187290.35150000008, 187290.35150000008, 187290.35150000008, 187290.35150000008, 187290.35150000008, 187290.35150000008, 187290.35150000008, 187290.35150000008, 187290.35150000008, 187106.30350000007, 187106.30350000007, 187106.30350000007, 187106.30350000007, 187106.30350000007, 187106.30350000007, 187106.30350000007, 187106.30350000007, 187106.30350000007, 187106.30350000007, 187106.30350000007, 187106.30350000007, 186922.25550000006, 189718.70575000005, 189718.70575000005, 189718.70575000005, 189718.70575000005, 189718.70575000005, 189718.70575000005, 189718.70575000005, 189718.70575000005, 189718.70575000005, 189718.70575000005, 189718.70575000005, 189718.70575000005, 186135.87375000006, 186135.87375000006, 186135.87375000006, 186135.87375000006, 186135.87375000006, 186135.87375000006, 186135.87375000006, 186135.87375000006, 186135.87375000006, 186135.87375000006, 186135.87375000006, 186135.87375000006, 187458.52750000005, 187458.52750000005, 187458.52750000005, 187458.52750000005, 187458.52750000005, 187458.52750000005, 187458.52750000005, 187458.52750000005, 187458.52750000005, 187458.52750000005, 187458.52750000005, 187458.52750000005, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185409.75750000007, 185225.70950000006, 185225.70950000006, 187328.67450000005, 187328.67450000005, 187328.67450000005, 187328.67450000005, 187328.67450000005, 187328.67450000005, 187328.67450000005, 187328.67450000005, 187328.67450000005, 187328.67450000005, 187328.67450000005, 187328.67450000005, 186038.41850000006, 186038.41850000006, 186038.41850000006, 186038.41850000006, 186038.41850000006, 186038.41850000006, 186038.41850000006, 186038.41850000006, 186038.41850000006, 186038.41850000006, 186038.41850000006, 186038.41850000006, 184748.16250000006, 184748.16250000006, 184748.16250000006, 184748.16250000006, 184748.16250000006, 184748.16250000006, 184748.16250000006, 184748.16250000006, 184748.16250000006, 184748.16250000006, 184748.16250000006, 184748.16250000006, 183461.91450000007, 183461.91450000007, 183461.91450000007, 183461.91450000007, 183461.91450000007, 183461.91450000007, 183461.91450000007, 183461.91450000007, 183461.91450000007, 183461.91450000007, 183277.86650000006, 183277.86650000006, 182003.64250000007, 182003.64250000007, 182003.64250000007, 182003.64250000007, 182003.64250000007, 182003.64250000007, 182003.64250000007, 182003.64250000007, 182003.64250000007, 182003.64250000007, 182003.64250000007, 182003.64250000007, 178404.77850000007, 178404.77850000007, 178404.77850000007, 178404.77850000007, 178404.77850000007, 178404.77850000007, 178404.77850000007, 178404.77850000007, 178404.77850000007, 178404.77850000007, 178404.77850000007, 178404.77850000007, 179873.38975000006, 179873.38975000006, 179873.38975000006, 179873.38975000006, 179873.38975000006, 179873.38975000006, 179873.38975000006, 179873.38975000006, 179873.38975000006, 179873.38975000006, 179873.38975000006, 179873.38975000006, 178003.47675000006, 178003.47675000006, 178003.47675000006, 178003.47675000006, 178003.47675000006, 178003.47675000006, 178003.47675000006, 178003.47675000006, 178003.47675000006, 178003.47675000006, 178003.47675000006, 178003.47675000006, 180844.83700000006, 180844.83700000006, 180844.83700000006, 180844.83700000006, 180844.83700000006, 180844.83700000006, 180844.83700000006, 180844.83700000006, 180844.83700000006, 180844.83700000006, 180844.83700000006, 180844.83700000006, 179558.58900000007, 179558.58900000007, 179558.58900000007, 179558.58900000007, 179558.58900000007, 179558.58900000007, 179558.58900000007, 179558.58900000007, 179558.58900000007, 179558.58900000007, 179558.58900000007, 179558.58900000007, 177979.50650000008, 177979.50650000008, 177979.50650000008, 177979.50650000008, 177979.50650000008, 177979.50650000008, 177979.50650000008, 177979.50650000008, 177979.50650000008, 177979.50650000008, 177979.50650000008, 177979.50650000008, 176693.25850000008, 176693.25850000008, 176693.25850000008, 176693.25850000008, 176693.25850000008, 176693.25850000008, 176693.25850000008, 176693.25850000008, 176693.25850000008, 176232.65850000008, 176232.65850000008, 176232.65850000008, 176232.65850000008, 176232.65850000008, 176232.65850000008, 174942.40250000008, 174942.40250000008, 174942.40250000008, 174942.40250000008, 174942.40250000008, 174942.40250000008, 174942.40250000008, 174942.40250000008, 174942.40250000008, 174942.40250000008, 174942.40250000008, 174942.40250000008, 171343.53850000008, 171343.53850000008, 171343.53850000008, 171343.53850000008, 171343.53850000008, 171343.53850000008, 171343.53850000008, 171343.53850000008, 171343.53850000008, 171343.53850000008, 171343.53850000008, 171343.53850000008, 170057.2905000001, 170057.2905000001, 170057.2905000001, 170057.2905000001, 170057.2905000001, 170057.2905000001, 170057.2905000001, 170057.2905000001, 170057.2905000001, 170057.2905000001, 170057.2905000001, 170057.2905000001, 168767.0345000001, 168767.0345000001, 168767.0345000001, 168767.0345000001, 168767.0345000001, 168767.0345000001, 168767.0345000001, 168767.0345000001, 168767.0345000001, 168767.0345000001, 168767.0345000001, 168767.0345000001, 170850.53850000008, 170850.53850000008, 170850.53850000008, 170850.53850000008, 170850.53850000008, 170850.53850000008, 170850.53850000008, 170850.53850000008, 170850.53850000008, 170850.53850000008, 170850.53850000008, 170850.53850000008, 169560.2825000001, 169560.2825000001, 169560.2825000001, 169560.2825000001, 169560.2825000001, 169560.2825000001, 169560.2825000001, 169560.2825000001, 169560.2825000001, 169560.2825000001, 169376.23450000008, 169376.23450000008, 170559.6672500001, 170559.6672500001, 170559.6672500001, 170559.6672500001, 170559.6672500001, 170559.6672500001, 170559.6672500001, 170559.6672500001, 170559.6672500001, 170559.6672500001, 170559.6672500001, 170559.6672500001, 172494.9682500001, 172494.9682500001, 172494.9682500001, 172494.9682500001, 172494.9682500001, 172494.9682500001, 172494.9682500001, 172494.9682500001, 172494.9682500001, 172494.9682500001, 172310.92025000008, 172310.92025000008, 169886.4002500001, 169886.4002500001, 169886.4002500001, 169886.4002500001, 169886.4002500001, 169886.4002500001, 169886.4002500001, 169886.4002500001, 169886.4002500001, 169886.4002500001, 169886.4002500001, 169886.4002500001, 168596.1442500001, 168596.1442500001, 168596.1442500001, 168596.1442500001, 168596.1442500001, 168596.1442500001, 168596.1442500001, 168596.1442500001, 168596.1442500001, 168596.1442500001, 168596.1442500001, 168596.1442500001, 166902.08225000012, 166902.08225000012, 166902.08225000012, 166902.08225000012, 166902.08225000012, 166902.08225000012, 166902.08225000012, 166902.08225000012, 166902.08225000012, 166902.08225000012, 166902.08225000012, 166902.08225000012, 165611.82625000013, 165611.82625000013, 165611.82625000013, 165611.82625000013, 165611.82625000013, 165611.82625000013, 165611.82625000013, 165611.82625000013, 165611.82625000013, 165611.82625000013, 165611.82625000013, 165611.82625000013, 167949.07175000015, 167949.07175000015, 167949.07175000015, 167949.07175000015, 167949.07175000015, 167949.07175000015, 167949.07175000015, 167949.07175000015, 167949.07175000015, 167949.07175000015, 167949.07175000015, 167949.07175000015, 166666.83175000016, 166666.83175000016, 166666.83175000016, 166666.83175000016, 166666.83175000016, 166666.83175000016, 166666.83175000016, 166666.83175000016, 166666.83175000016, 166666.83175000016, 166666.83175000016, 166666.83175000016, 168377.20850000018, 168377.20850000018, 168377.20850000018, 168377.20850000018, 168377.20850000018, 168377.20850000018, 167916.60850000018, 167916.60850000018, 167916.60850000018, 167916.60850000018, 167916.60850000018, 167916.60850000018, 163163.44050000017, 163163.44050000017, 163163.44050000017, 163163.44050000017, 163163.44050000017, 163163.44050000017, 163163.44050000017, 163163.44050000017, 163163.44050000017, 163163.44050000017, 163163.44050000017, 163163.44050000017, 161873.18450000018, 161873.18450000018, 161873.18450000018, 161873.18450000018, 161873.18450000018, 161873.18450000018, 161873.18450000018, 161873.18450000018, 161873.18450000018, 161873.18450000018, 161873.18450000018, 161873.18450000018, 160117.24900000019, 160117.24900000019, 160117.24900000019, 160117.24900000019, 160117.24900000019, 160117.24900000019, 160117.24900000019, 160117.24900000019, 160117.24900000019, 160117.24900000019, 160117.24900000019, 160117.24900000019, 158826.9930000002, 158826.9930000002, 158826.9930000002, 158826.9930000002, 158826.9930000002, 158826.9930000002, 158826.9930000002, 158826.9930000002, 158826.9930000002, 158826.9930000002, 158642.94500000018, 158642.94500000018, 159702.50100000016, 159702.50100000016, 159702.50100000016, 159702.50100000016, 159702.50100000016, 159702.50100000016, 159702.50100000016, 159702.50100000016, 159702.50100000016, 159702.50100000016, 159702.50100000016, 159702.50100000016, 160839.33150000015, 160839.33150000015, 160839.33150000015, 160839.33150000015, 160839.33150000015, 160839.33150000015, 160839.33150000015, 160839.33150000015, 160839.33150000015, 160839.33150000015, 160655.28350000014, 160655.28350000014, 158153.60950000014, 158153.60950000014, 158153.60950000014, 158153.60950000014, 158153.60950000014, 158153.60950000014, 158153.60950000014, 158153.60950000014, 158153.60950000014, 158153.60950000014, 158153.60950000014, 158153.60950000014, 156863.35350000014, 156863.35350000014, 156863.35350000014, 156863.35350000014, 156863.35350000014, 156863.35350000014, 156863.35350000014, 156863.35350000014, 156863.35350000014, 156863.35350000014, 156679.30550000013, 156679.30550000013, 157588.41300000015, 157588.41300000015, 157588.41300000015, 157588.41300000015, 157588.41300000015, 157588.41300000015, 157588.41300000015, 157588.41300000015, 157588.41300000015, 157588.41300000015, 157588.41300000015, 157588.41300000015, 158430.90400000013, 158430.90400000013, 158430.90400000013, 158430.90400000013, 158430.90400000013, 158430.90400000013, 158430.90400000013, 158430.90400000013, 158430.90400000013, 158430.90400000013, 158246.85600000012, 158246.85600000012, 156972.63200000013, 156972.63200000013, 156972.63200000013, 156972.63200000013, 156972.63200000013, 156972.63200000013, 156972.63200000013, 156972.63200000013, 156972.63200000013, 156972.63200000013, 156788.58400000012, 156788.58400000012, 155514.36000000013, 155514.36000000013, 155514.36000000013, 155514.36000000013, 155514.36000000013, 155514.36000000013, 155514.36000000013, 155514.36000000013, 155514.36000000013, 155514.36000000013, 155514.36000000013, 155514.36000000013, 154228.11200000014, 154228.11200000014, 154228.11200000014, 154228.11200000014, 154228.11200000014, 154228.11200000014, 154228.11200000014, 154228.11200000014, 154228.11200000014, 154228.11200000014, 154228.11200000014, 154044.06400000013, 155889.17075000016, 155889.17075000016, 155889.17075000016, 155889.17075000016, 155889.17075000016, 155889.17075000016, 155889.17075000016, 155889.17075000016, 155889.17075000016, 155889.17075000016, 155889.17075000016, 155889.17075000016, 153571.11325000017, 153571.11325000017, 153571.11325000017, 153571.11325000017, 153571.11325000017, 153571.11325000017, 153571.11325000017, 153571.11325000017, 153571.11325000017, 153571.11325000017, 153571.11325000017, 153571.11325000017, 151843.48425000018, 151843.48425000018, 151843.48425000018, 151843.48425000018, 151843.48425000018, 151843.48425000018, 151843.48425000018, 151843.48425000018, 151843.48425000018, 151843.48425000018, 151843.48425000018, 151843.48425000018, 153028.7882500002, 153028.7882500002, 153028.7882500002, 153028.7882500002, 153028.7882500002, 153028.7882500002, 153028.7882500002, 153028.7882500002, 153028.7882500002, 153028.7882500002, 152844.74025000018, 152844.74025000018, 152844.74025000018, 152844.74025000018, 152844.74025000018, 152844.74025000018, 152844.74025000018, 152844.74025000018, 152844.74025000018, 152844.74025000018, 152844.74025000018, 152844.74025000018, 152844.74025000018, 152844.74025000018, 151554.48425000018, 151554.48425000018, 151554.48425000018, 151554.48425000018, 151554.48425000018, 151554.48425000018, 151554.48425000018, 151554.48425000018, 151554.48425000018, 151554.48425000018, 151554.48425000018, 151554.48425000018, 152481.5557500002, 152481.5557500002, 152481.5557500002, 152481.5557500002, 152481.5557500002, 152481.5557500002, 152481.5557500002, 152481.5557500002, 152481.5557500002, 152481.5557500002, 152481.5557500002, 152481.5557500002, 154694.55025000017, 154694.55025000017, 154694.55025000017, 154694.55025000017, 154694.55025000017, 154694.55025000017, 154694.55025000017, 154694.55025000017, 154694.55025000017, 154694.55025000017, 154694.55025000017, 154694.55025000017, 153404.29425000018, 153404.29425000018, 153404.29425000018, 153404.29425000018, 153404.29425000018, 153404.29425000018, 153404.29425000018, 153404.29425000018, 153404.29425000018, 153404.29425000018, 153404.29425000018, 153404.29425000018, 152114.0382500002, 152114.0382500002, 152114.0382500002, 152114.0382500002, 152114.0382500002, 152114.0382500002, 152114.0382500002, 152114.0382500002, 152114.0382500002, 152114.0382500002, 152114.0382500002, 152114.0382500002, 154283.24550000016, 154283.24550000016, 154283.24550000016, 154283.24550000016, 154283.24550000016, 154283.24550000016, 154283.24550000016, 154283.24550000016, 154283.24550000016, 154283.24550000016, 154283.24550000016, 154283.24550000016, 150688.38950000016, 150688.38950000016, 150688.38950000016, 150688.38950000016, 150688.38950000016, 150688.38950000016, 150688.38950000016, 150688.38950000016, 150688.38950000016, 150688.38950000016, 150688.38950000016, 150688.38950000016, 149398.13350000017, 149398.13350000017, 149398.13350000017, 149398.13350000017, 149398.13350000017, 149398.13350000017, 149398.13350000017, 149398.13350000017, 149398.13350000017, 149398.13350000017, 149398.13350000017, 149398.13350000017, 150579.3207500002, 150579.3207500002, 150579.3207500002, 150579.3207500002, 150579.3207500002, 150579.3207500002, 150579.3207500002, 150579.3207500002, 150579.3207500002, 150579.3207500002, 150579.3207500002, 150579.3207500002, 148943.3747500002, 148943.3747500002, 148943.3747500002, 148943.3747500002, 148943.3747500002, 148943.3747500002, 148943.3747500002, 148943.3747500002, 148943.3747500002, 148943.3747500002, 148943.3747500002, 148943.3747500002, 147531.1252500002, 147531.1252500002, 147531.1252500002, 147531.1252500002, 147531.1252500002, 147531.1252500002, 147531.1252500002, 147531.1252500002, 147531.1252500002, 147531.1252500002, 147531.1252500002, 147531.1252500002, 148412.9125000002, 148412.9125000002, 148412.9125000002, 148412.9125000002, 148412.9125000002, 148412.9125000002, 148412.9125000002, 148412.9125000002, 148412.9125000002, 148412.9125000002, 148412.9125000002, 148412.9125000002, 147142.69650000022, 147142.69650000022, 147142.69650000022, 147142.69650000022, 147142.69650000022, 147142.69650000022, 147142.69650000022, 147142.69650000022, 147142.69650000022, 147142.69650000022, 147142.69650000022, 147142.69650000022, 145852.44050000023, 145852.44050000023, 145852.44050000023, 145852.44050000023, 145852.44050000023, 145852.44050000023, 145852.44050000023, 145852.44050000023, 145852.44050000023, 145852.44050000023, 145852.44050000023, 145852.44050000023, 147665.36175000024, 147665.36175000024, 147665.36175000024, 147665.36175000024, 147665.36175000024, 147665.36175000024, 147665.36175000024, 147665.36175000024, 147665.36175000024, 147665.36175000024, 147665.36175000024, 147665.36175000024, 146370.09575000024, 146370.09575000024, 146370.09575000024, 146370.09575000024, 146370.09575000024, 146370.09575000024, 146370.09575000024, 146370.09575000024, 146370.09575000024, 146370.09575000024, 146370.09575000024, 146370.09575000024, 148173.66075000024, 148173.66075000024, 148173.66075000024, 148173.66075000024, 148173.66075000024, 148173.66075000024, 148173.66075000024, 148173.66075000024, 148173.66075000024, 148173.66075000024, 148173.66075000024, 148173.66075000024, 146883.40475000025, 146883.40475000025, 146883.40475000025, 146883.40475000025, 146883.40475000025, 146883.40475000025, 146883.40475000025, 146883.40475000025, 146883.40475000025, 146883.40475000025, 146883.40475000025, 146883.40475000025, 144940.34575000024, 144940.34575000024, 144940.34575000024, 144940.34575000024, 144940.34575000024, 144940.34575000024, 144940.34575000024, 144940.34575000024, 144940.34575000024, 144940.34575000024, 144940.34575000024, 144940.34575000024, 147326.99225000024, 147326.99225000024, 147326.99225000024, 147326.99225000024, 147326.99225000024, 147326.99225000024, 147326.99225000024, 147326.99225000024, 147326.99225000024, 147326.99225000024, 147326.99225000024, 147326.99225000024, 143732.13625000024, 143732.13625000024, 143732.13625000024, 143732.13625000024, 143732.13625000024, 143732.13625000024, 143732.13625000024, 143732.13625000024, 143732.13625000024, 143732.13625000024, 143548.08825000023, 143548.08825000023, 145561.23325000022, 145561.23325000022, 145561.23325000022, 145561.23325000022, 145561.23325000022, 145561.23325000022, 145561.23325000022, 145561.23325000022, 145561.23325000022, 145561.23325000022, 145561.23325000022, 145561.23325000022, 144274.98525000023, 144274.98525000023, 144274.98525000023, 144274.98525000023, 144274.98525000023, 144274.98525000023, 144274.98525000023, 144274.98525000023, 144274.98525000023, 144274.98525000023, 144274.98525000023, 144274.98525000023];
+        
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: equityData.map((_, i) => i),
+                datasets: [{
+                    label: 'Equity',
+                    data: equityData,
+                    borderColor: '#00d4ff',
+                    backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 0,
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: {
+                        grid: { color: 'rgba(255,255,255,0.05)' },
+                        ticks: {
+                            color: '#888',
+                            callback: function(value) { return 'Rs.' + value.toLocaleString(); }
+                        }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { display: false }
+                    }
+                },
+                interaction: {
+                    intersect: false,
+                    mode: 'index'
+                }
+            }
+        });
+        
+        // Filter functions
+        function filterTrades() {
+            const strategyFilter = document.getElementById('strategyFilter').value;
+            const exitFilter = document.getElementById('exitFilter').value;
+            const pnlFilter = document.getElementById('pnlFilter').value;
+            
+            document.querySelectorAll('.trade-row').forEach(row => {
+                let show = true;
+                
+                if (strategyFilter !== 'all' && row.dataset.strategy !== strategyFilter) show = false;
+                if (exitFilter !== 'all' && row.dataset.exit !== exitFilter) show = false;
+                if (pnlFilter === 'profit' && row.classList.contains('loss')) show = false;
+                if (pnlFilter === 'loss' && row.classList.contains('profit')) show = false;
+                
+                row.classList.toggle('hidden', !show);
+            });
+        }
+        
+        function resetFilters() {
+            document.getElementById('strategyFilter').value = 'all';
+            document.getElementById('exitFilter').value = 'all';
+            document.getElementById('pnlFilter').value = 'all';
+            filterTrades();
+        }
+    </script>
+</body>
+</html>
