@@ -163,7 +163,12 @@ class TelegramTradeNotifier:
                 "disable_web_page_preview": True
             }
             
-            response = requests.post(url, json=payload, timeout=10)
+            # verify=False to bypass corporate proxy SSL interception
+            # This is needed when running behind corporate firewalls that
+            # use self-signed certificates for HTTPS interception
+            import urllib3
+            urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+            response = requests.post(url, json=payload, timeout=10, verify=False)
             
             if response.status_code == 200:
                 self.notifications_sent += 1

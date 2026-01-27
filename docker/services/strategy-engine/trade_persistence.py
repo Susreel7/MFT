@@ -429,7 +429,7 @@ async def _save_entry_snapshot(conn, trade_id: str, snapshot: Dict):
         int(snapshot.get('consecutive_ticks_same_dir', 0)),
         snapshot.get('index_vs_vwap', ''),
         snapshot.get('option_vs_vwap', ''),
-        snapshot.get('ema_alignment', False),
+        bool(snapshot.get('ema_alignment', False)),  # Convert numpy bool_ to Python bool
         float(snapshot.get('candle_range', 0)),
         float(snapshot.get('sl_from_candle', 0)),
         float(snapshot.get('rr_ratio', 1.2))
