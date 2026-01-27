@@ -690,9 +690,21 @@ class StrategyEngine:
             today = datetime.now().date()
             
             for index_name in ['NIFTY', 'BANKNIFTY']:
-                # Get current spot price
+                # Get current spot price - try multiple sources
                 features = await self.context.get_features_async(index_name) if self.context else {}
                 spot_price = features.get('spot_price', 0)
+                
+                # Fallback: Fetch directly from Kite if no spot price in Redis
+                if spot_price <= 0 and self.kite_client:
+                    try:
+                        index_token = 256265 if index_name == 'NIFTY' else 260105
+                        quote = self.kite_client.quote(f"NSE:{index_name} 50" if index_name == 'NIFTY' else f"NSE:{index_name}")
+                        if quote:
+                            key = f"NSE:{index_name} 50" if index_name == 'NIFTY' else f"NSE:{index_name}"
+                            spot_price = quote.get(key, {}).get('last_price', 0)
+                            logger.info(f"Fetched {index_name} spot price from Kite: {spot_price}")
+                    except Exception as e:
+                        logger.warning(f"Failed to fetch spot from Kite: {e}")
                 
                 if spot_price <= 0:
                     logger.warning(f"No spot price for {index_name}, skipping option subscription")
@@ -1069,27 +1081,30 @@ class StrategyEngine:
                     if new_atm != old_atm:
                         self.current_atm[index_name] = new_atm
                         
-                        # v3.4 FIX: RESUBSCRIBE if ATM shifted significantly (more than 1 strike)
+                        # v3.4 FIX: RESUBSCRIBE if ATM shifted by 1 or more strikes
                         # This CRITICAL fix prevents trading OTM options when market moves
                         subscribed_atm = self.subscribed_atm.get(index_name, 0)
-                        if subscribed_atm > 0 and abs(new_atm - subscribed_atm) > strike_interval:
+                        atm_shift = abs(new_atm - subscribed_atm)
+                        
+                        # Trigger resubscription if ATM shifted by 1+ strikes
+                        if subscribed_atm > 0 and atm_shift >= strike_interval:
                             logger.warning(f"⚠️ ATM SHIFT: {index_name} moved from {subscribed_atm} to {new_atm} (Δ={new_atm - subscribed_atm})")
                             
                             # Trigger re-subscription (only in scalping mode)
                             if self.scalping_mode:
-                                # Check cooldown to avoid rapid resubscription
+                                # Check cooldown to avoid rapid resubscription (10 seconds)
                                 last_resub_key = f'_last_resub_{index_name}'
                                 last_resub = getattr(self, last_resub_key, 0)
                                 now = time.time()
                                 
-                                # Cooldown: 30 seconds between resubscriptions
-                                if now - last_resub > 30:
+                                # Cooldown: 10 seconds between resubscriptions
+                                if now - last_resub > 10:
                                     setattr(self, last_resub_key, now)
                                     logger.info(f"🔄 TRIGGERING ATM RESUBSCRIPTION for {index_name}...")
                                     import asyncio
                                     asyncio.create_task(self._resubscribe_atm_options_for_index(index_name, new_atm))
                                 else:
-                                    logger.debug(f"Skipping resubscription for {index_name} - cooldown active")
+                                    logger.debug(f"Skipping resubscription for {index_name} - cooldown active ({10 - (now - last_resub):.0f}s remaining)")
                 
                 # Handle option ticks using our token map
                 elif token in option_token_map:
@@ -2416,6 +2431,79 @@ async def reset_scalping_stats():
     engine.scalping_engine.paused = False
     
     return {"status": "reset", "message": "Scalping stats cleared"}
+
+
+@app.post("/scalping/refresh-atm")
+async def refresh_atm_subscriptions():
+    """
+    Manually refresh ATM option subscriptions.
+    
+    Use this when options displayed are far from current ATM.
+    Forces resubscription to current ATM±1 strikes.
+    """
+    if engine.scalping_engine is None:
+        return {"error": "Scalping engine not initialized"}
+    
+    results = {}
+    
+    for index_name in ['NIFTY', 'BANKNIFTY']:
+        try:
+            # Get current ATM from scalping engine
+            monitor = engine.scalping_engine.monitors.get(index_name)
+            if not monitor or monitor.spot_price <= 0:
+                results[index_name] = {"error": "No spot price available"}
+                continue
+            
+            strike_interval = 50 if index_name == 'NIFTY' else 100
+            new_atm = round(monitor.spot_price / strike_interval) * strike_interval
+            old_atm = engine.subscribed_atm.get(index_name, 0)
+            
+            logger.info(f"🔄 Manual ATM refresh: {index_name} from {old_atm} to {new_atm}")
+            
+            # Force resubscription
+            await engine._resubscribe_atm_options_for_index(index_name, new_atm)
+            
+            results[index_name] = {
+                "status": "refreshed",
+                "old_atm": old_atm,
+                "new_atm": new_atm,
+                "spot": monitor.spot_price
+            }
+            
+        except Exception as e:
+            results[index_name] = {"error": str(e)}
+    
+    return {"status": "ok", "results": results}
+
+
+@app.get("/scalping/atm-status")
+async def get_atm_status():
+    """Get current ATM subscription status"""
+    if engine.scalping_engine is None:
+        return {"error": "Scalping engine not initialized"}
+    
+    status = {}
+    
+    for index_name in ['NIFTY', 'BANKNIFTY']:
+        monitor = engine.scalping_engine.monitors.get(index_name)
+        if monitor:
+            strike_interval = 50 if index_name == 'NIFTY' else 100
+            current_atm = round(monitor.spot_price / strike_interval) * strike_interval if monitor.spot_price > 0 else 0
+            subscribed_atm = engine.subscribed_atm.get(index_name, 0)
+            
+            # Get subscribed option symbols
+            subscribed_options = list(monitor.option_tas.keys())
+            
+            status[index_name] = {
+                "spot_price": monitor.spot_price,
+                "current_atm": current_atm,
+                "subscribed_atm": subscribed_atm,
+                "atm_drift": current_atm - subscribed_atm if subscribed_atm > 0 else 0,
+                "subscribed_options": subscribed_options,
+                "option_count": len(subscribed_options)
+            }
+    
+    return status
 
 
 # =============================================================================
