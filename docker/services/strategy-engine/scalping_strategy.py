@@ -1663,16 +1663,18 @@ CONFIRMATION_SPREAD_MULT = 1.1     # ✓ Correct
 # =============================================================================
 # Good scalps show intent in 1-2 seconds
 # 4 seconds = already halfway to SL in chop
-HOLD_VALIDATION_TIME = 2          # Check at 2s (was 4s - too late!)
-HOLD_MIN_MOMENTUM = 0.1           # Exit if momentum < this after 2s
+HOLD_VALIDATION_TIME = 3          # Check at 3s (give spread time to settle)
+HOLD_MIN_MOMENTUM = -0.05         # Allow slight negative momentum (was 0.1 - too strict!)
 
-# 2-Stage Early Exit Thresholds (v3.4)
-# Stage 1 (2s): Tighter threshold - catch bad entries early
-# Stage 2 (5s): Looser threshold - give good entries room
-EARLY_IMPULSE_FAIL_2S = -0.5              # At 2s: exit if -₹0.5 loss
-EARLY_IMPULSE_FAIL_5S = -0.8              # At 5s: exit if -₹0.8 loss
-EARLY_IMPULSE_FAIL_OPEN_2S = -0.8         # Opening session 2s (wider spreads)
-EARLY_IMPULSE_FAIL_OPEN_5S = -1.2         # Opening session 5s
+# 2-Stage Early Exit Thresholds (v3.4.1 - WIDENED)
+# Stage 1 (2-5s): Only exit if clearly bad entry
+# Stage 2 (5-8s): More lenient, give trades room
+# These thresholds account for bid-ask spread and normal fluctuations
+# For options at ₹100+, spread alone can be ₹0.5-1.0
+EARLY_IMPULSE_FAIL_2S = -1.5              # At 2s: exit if -₹1.5 loss (was -0.5 - too tight!)
+EARLY_IMPULSE_FAIL_5S = -2.5              # At 5s: exit if -₹2.5 loss (was -0.8 - too tight!)
+EARLY_IMPULSE_FAIL_OPEN_2S = -2.5         # Opening session 2s (wider spreads, was -0.8)
+EARLY_IMPULSE_FAIL_OPEN_5S = -3.5         # Opening session 5s (was -1.2)
 OPENING_BURST_MINUTES = 5
 
 def get_impulse_failure_threshold(hold_time_seconds: float) -> float:
@@ -4185,13 +4187,17 @@ class ScalpingEngine:
                                    f"P&L: ₹{profit_points:.2f} < ₹{impulse_fail_threshold:.2f}")
                         continue
                     
-                    # Also check momentum not sustaining
+                    # Also check momentum not sustaining (v3.4.1 - less aggressive)
+                    # Only exit if BOTH: momentum dead AND actually losing money
                     is_ce = "CE" in position.symbol
                     momentum_ok = opt_momentum > HOLD_MIN_MOMENTUM
                     
-                    if not momentum_ok and profit_points < 0.3:
+                    # v3.4.1: Require actual loss (< -0.5) AND momentum failure
+                    # Don't kill trades just because momentum dipped temporarily
+                    if not momentum_ok and profit_points < -0.5:
                         exits.append((pos_id, "HOLD_VALIDATION_FAIL", bid_price))
-                        logger.info(f"⚠️ HOLD_VALIDATION: {position.symbol} at {hold_time:.0f}s - momentum died")
+                        logger.info(f"⚠️ HOLD_VALIDATION: {position.symbol} at {hold_time:.0f}s - "
+                                   f"momentum={opt_momentum:.2f}, P&L=₹{profit_points:.2f}")
                         continue
                 
                 elif 5 <= hold_time < 8:
