@@ -34,7 +34,7 @@ public:
         config.port = std::stoi(getEnvOr("TEST_TIMESCALE_PORT", "5434"));
         config.database = getEnvOr("TEST_TIMESCALE_DB", "mft_timeseries_test");
         config.username = getEnvOr("TEST_TIMESCALE_USER", "mft_admin");
-        config.password = getEnvOr("TEST_TIMESCALE_PASSWORD", "mft_secure_password");
+        config.password = getEnvOr("TEST_TIMESCALE_PASSWORD", "test_password");
         config.poolSize = 16;
         config.maxPoolSize = 64;
         config.connectTimeoutMs = 5000;

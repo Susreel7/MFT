@@ -351,10 +351,14 @@ REM ============================================================================
 echo.
 echo [INFO] Opening Kite login for token refresh...
 echo.
-echo 1. Login at: https://kite.zerodha.com/connect/login?api_key=qjjleu76hhq1nfqg^&v=3
+if defined KITE_API_KEY (
+    echo 1. Login at: https://kite.zerodha.com/connect/login?api_key=%KITE_API_KEY%^&v=3
+) else (
+    echo 1. Login at: https://kite.zerodha.com/connect/login?api_key=YOUR_API_KEY^&v=3
+)
 echo 2. Copy the request_token from the redirect URL
 echo 3. Run: scripts\test-zerodha-api.ps1 -RequestToken "YOUR_TOKEN"
-echo 4. Update config\credentials.yaml with the new access_token
+echo 4. Set KITE_ACCESS_TOKEN in .env or config\credentials.yaml
 echo 5. Restart gateway: mft restart
 echo.
 goto :eof

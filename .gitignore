@@ -1,40 +1,144 @@
-# Minimal .gitignore - Only ignore truly unnecessary files
+# =============================================================================
+# MFT Trading System - Git Ignore
+# =============================================================================
 
-# Python cache (regenerated automatically)
+# -----------------------------------------------------------------------------
+# CREDENTIALS, SECRETS & ENVIRONMENT FILES (NEVER COMMIT!)
+# -----------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!env.example
+config/credentials.yaml
+credentials.yaml
+credentials.json
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.keystore
+id_rsa
+id_rsa.pub
+*.id_rsa
+certs/
+secrets/
+private/
+
+# -----------------------------------------------------------------------------
+# NODE.JS & NEXT.JS ARTIFACTS
+# -----------------------------------------------------------------------------
+node_modules/
+.next/
+out/
+build/
+dist/
+.turbo/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+
+# -----------------------------------------------------------------------------
+# PYTHON ARTIFACTS & CACHES
+# -----------------------------------------------------------------------------
 __pycache__/
-*.pyc
-*.pyo
-.pytest_cache/
-
-# Virtual environments (each PC creates its own)
+*.py[cod]
+*$py.class
+*.so
+.Python
 .venv/
 venv/
+ENV/
 env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
 
-# IDE settings (personal preference)
+# -----------------------------------------------------------------------------
+# C++ / CMAKE BUILD ARTIFACTS
+# -----------------------------------------------------------------------------
+bin/
+obj/
+*.o
+*.obj
+*.dll
+*.dylib
+*.exe
+*.out
+*.app
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+CMakeScripts/
+Testing/
+*.cmake
+!CMakeLists.txt
+cmake-build-*/
+conan.lock
+conanbuildinfo.*
+conaninfo.txt
+graph_info.json
+
+# -----------------------------------------------------------------------------
+# RUNTIME DATA, LOGS & TEST ARTIFACTS
+# -----------------------------------------------------------------------------
+logs/
+*.log
+*.sqlite
+*.sqlite3
+*.db
+*.csv
+*.parquet
+*.h5
+*.feather
+test-results*.json
+test-results/
+coverage/
+
+# -----------------------------------------------------------------------------
+# DOCKER & DATABASE PERSISTENCE
+# -----------------------------------------------------------------------------
+data/
+pgdata/
+timescale_data/
+redis_data/
+
+# -----------------------------------------------------------------------------
+# OPERATING SYSTEM & IDE ARTIFACTS
+# -----------------------------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+[Dd]esktop.ini
+
 .idea/
 .vscode/
 *.swp
 *.swo
-
-# Build artifacts (regenerated on build)
-build/
-dist/
-*.egg-info/
-cmake-build-*/
-CMakeFiles/
-CMakeCache.txt
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# Logs (generated at runtime)
-*.log
-logs/
-
-# Compiled files
-*.o
-*.so
-*.dll
-*.exe
+*~
+*.sublime-project
+*.sublime-workspace

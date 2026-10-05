@@ -131,7 +131,7 @@ fi
 
 # Log to audit system (if available)
 if [ -n "$NEW_PRIMARY_HOST" ]; then
-    PGPASSWORD="${PG_ADMIN_PASSWORD:-mft_secure_password}" psql -h "$NEW_PRIMARY_HOST" -p "$NEW_PRIMARY_PORT" -U "mft_admin" -d "mft_trading" -c "
+    PGPASSWORD="${PG_ADMIN_PASSWORD:-change_this_postgres_password}" psql -h "$NEW_PRIMARY_HOST" -p "$NEW_PRIMARY_PORT" -U "mft_admin" -d "mft_trading" -c "
         INSERT INTO mft.audit_log (event_type, action, event_data, created_at)
         VALUES (
             'FAILOVER',

@@ -35,7 +35,7 @@ public:
         config.port = std::stoi(getEnvOr("TEST_POSTGRES_PORT", "5432"));
         config.database = getEnvOr("TEST_POSTGRES_DB", "mft_test");
         config.username = getEnvOr("TEST_POSTGRES_USER", "mft_admin");
-        config.password = getEnvOr("TEST_POSTGRES_PASSWORD", "mft_secure_password");
+        config.password = getEnvOr("TEST_POSTGRES_PASSWORD", "test_password");
         config.poolSize = 16;
         config.maxPoolSize = 64;
         config.connectTimeoutMs = 5000;

@@ -1,7 +1,6 @@
 'use client';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { useEffect, useCallback, useRef } from 'react';
 import { wsClient, MFTWebSocket } from '@/lib/websocket';
 import { useTradingStore } from '@/store/trading-store';
@@ -182,7 +181,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <WebSocketProvider>
         {children}
       </WebSocketProvider>
-      <ReactQueryDevtools initialIsOpen={false} />
     </QueryClientProvider>
   );
 }

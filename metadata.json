@@ -1,0 +1,8 @@
+{
+  "name": "MFT Trading System",
+  "description": "Production-grade automated Medium-Frequency Trading (MFT) platform for Indian Index Options (NIFTY/BANKNIFTY/SENSEX) with real-time analytics, risk controls, and algorithmic execution.",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

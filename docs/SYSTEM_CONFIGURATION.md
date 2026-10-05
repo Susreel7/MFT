@@ -54,14 +54,14 @@
 ```bash
 # PostgreSQL
 POSTGRES_USER=mft_admin
-POSTGRES_PASSWORD=mft_secure_password
+POSTGRES_PASSWORD=your_secure_postgres_password
 POSTGRES_DB=mft_trading
 POSTGRES_REPLICATION_USER=replicator
-POSTGRES_REPLICATION_PASSWORD=repl_password
+POSTGRES_REPLICATION_PASSWORD=your_secure_repl_password
 
 # TimescaleDB
 TIMESCALE_USER=mft_admin
-TIMESCALE_PASSWORD=timescale_secure_password
+TIMESCALE_PASSWORD=your_secure_timescale_password
 TIMESCALE_DB=mft_timeseries
 TIMESCALE_REPLICATION_USER=ts_replicator
 TIMESCALE_REPLICATION_PASSWORD=ts_repl_password
@@ -175,19 +175,19 @@ VWAP_WINDOW_SEC=300
 ### PostgreSQL
 ```
 # Primary
-postgresql://mft_admin:mft_secure_password@localhost:5432/mft_trading
+postgresql://mft_admin:<POSTGRES_PASSWORD>@localhost:5432/mft_trading
 
 # Via Pgpool (load balanced)
-postgresql://mft_admin:mft_secure_password@localhost:5430/mft_trading
+postgresql://mft_admin:<POSTGRES_PASSWORD>@localhost:5430/mft_trading
 ```
 
 ### TimescaleDB
 ```
 # Primary
-postgresql://mft_admin:timescale_secure_password@localhost:5434/mft_timeseries
+postgresql://mft_admin:<TIMESCALE_PASSWORD>@localhost:5434/mft_timeseries
 
 # Via Pgpool (load balanced)
-postgresql://mft_admin:timescale_secure_password@localhost:5436/mft_timeseries
+postgresql://mft_admin:<TIMESCALE_PASSWORD>@localhost:5436/mft_timeseries
 ```
 
 ### Redis

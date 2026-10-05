@@ -221,7 +221,7 @@ services:
       - mft_logs:/var/log/postgresql
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-mft_admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mft_secure_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_postgres_password}
       POSTGRES_DB: ${POSTGRES_DB:-mft_trading}
       PGDATA: /var/lib/postgresql/data/pgdata
       # Replication settings
@@ -268,7 +268,7 @@ services:
       - mft_logs:/var/log/postgresql
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-mft_admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mft_secure_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_postgres_password}
       POSTGRES_DB: ${POSTGRES_DB:-mft_trading}
       PGDATA: /var/lib/postgresql/data/pgdata
       # Primary connection for replication
@@ -318,7 +318,7 @@ services:
       
       # PostgreSQL credentials
       PGPOOL_POSTGRES_USERNAME: ${POSTGRES_USER:-mft_admin}
-      PGPOOL_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mft_secure_password}
+      PGPOOL_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_postgres_password}
       
       # SR Check (streaming replication)
       PGPOOL_SR_CHECK_USER: ${POSTGRES_REPLICATION_USER:-replicator}
@@ -326,7 +326,7 @@ services:
       
       # Health check
       PGPOOL_HEALTH_CHECK_USER: ${POSTGRES_USER:-mft_admin}
-      PGPOOL_HEALTH_CHECK_PASSWORD: ${POSTGRES_PASSWORD:-mft_secure_password}
+      PGPOOL_HEALTH_CHECK_PASSWORD: ${POSTGRES_PASSWORD:-change_this_postgres_password}
       PGPOOL_HEALTH_CHECK_PERIOD: 10
       PGPOOL_HEALTH_CHECK_TIMEOUT: 5
       PGPOOL_HEALTH_CHECK_MAX_RETRIES: 3

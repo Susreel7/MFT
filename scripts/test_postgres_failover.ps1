@@ -20,7 +20,7 @@ param(
     [int]$StandbyPort = 5433,
     [string]$DbName = "mft_trading",
     [string]$DbUser = "mft_admin",
-    [string]$DbPassword = "mft_secure_password"
+    [string]$DbPassword = $(if ($env:POSTGRES_PASSWORD) { $env:POSTGRES_PASSWORD } else { "change_this_postgres_password" })
 )
 
 # Colors

@@ -6,7 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
-const KITE_API_KEY = process.env.KITE_API_KEY || 'qjjleu76hhq1nfqg';
+const KITE_API_KEY = process.env.KITE_API_KEY || '';
 const KITE_ACCESS_TOKEN = process.env.KITE_ACCESS_TOKEN || '';
 
 export async function GET(request: NextRequest) {

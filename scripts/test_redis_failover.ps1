@@ -16,7 +16,7 @@ param(
     [int]$MasterPort = 6379,
     [int]$ReplicaPort = 6380,
     [int]$SentinelPort = 26379,
-    [string]$RedisPassword = "redis_secure_password",
+    [string]$RedisPassword = $(if ($env:REDIS_PASSWORD) { $env:REDIS_PASSWORD } else { "change_this_redis_password" }),
     [string]$MasterName = "mymaster"
 )
 
